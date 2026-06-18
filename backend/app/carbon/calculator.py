@@ -19,8 +19,11 @@ from app.models import (
     TransportInput,
 )
 
+_KG_PER_TONNE = 1000.0
+
 
 def _transport_annual_kg(t: TransportInput) -> float:
+    """Calculate the annual transport footprint in kg CO2e."""
     car = t.car_km_per_week * factors.WEEKS_PER_YEAR * factors.CAR_FACTORS_PER_KM[t.car_fuel]
     transit = t.public_transit_km_per_week * factors.WEEKS_PER_YEAR * factors.PUBLIC_TRANSIT_PER_KM
     flights = (
@@ -33,6 +36,7 @@ def _transport_annual_kg(t: TransportInput) -> float:
 
 
 def _home_annual_kg(h: HomeInput) -> float:
+    """Calculate the annual home footprint in kg CO2e per household member."""
     electricity = (
         h.electricity_kwh_per_month * factors.MONTHS_PER_YEAR * factors.ELECTRICITY_PER_KWH
     )
@@ -42,6 +46,7 @@ def _home_annual_kg(h: HomeInput) -> float:
 
 
 def _consumption_annual_kg(c: ConsumptionInput) -> float:
+    """Calculate the annual goods and waste footprint in kg CO2e."""
     goods = c.goods_spend_usd_per_month * factors.MONTHS_PER_YEAR * factors.GOODS_PER_USD_MONTHLY
     waste = c.waste_kg_per_week * factors.WEEKS_PER_YEAR * factors.WASTE_PER_KG
     return goods + waste
@@ -67,6 +72,6 @@ def calculate_footprint(data: CarbonInput) -> FootprintResult:
     return FootprintResult(
         breakdown_kg=breakdown,
         total_annual_kg=total,
-        total_annual_tonnes=round(total / 1000, 3),
+        total_annual_tonnes=round(total / _KG_PER_TONNE, 3),
         comparison=comparison,
     )

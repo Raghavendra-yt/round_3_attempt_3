@@ -131,4 +131,21 @@ describe("App", () => {
     });
     expect(api.saveEntry).not.toHaveBeenCalled();
   });
+
+  it("toggles theme between light and dark", async () => {
+    await renderApp();
+    const toggle = screen.getByRole("button", { name: /switch to light theme/i });
+    expect(toggle).toBeInTheDocument();
+
+    // Toggle to light theme
+    await userEvent.click(toggle);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(screen.getByRole("button", { name: /switch to dark theme/i })).toBeInTheDocument();
+
+    // Toggle back to dark theme
+    const toggleToDark = screen.getByRole("button", { name: /switch to dark theme/i });
+    await userEvent.click(toggleToDark);
+    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
+    expect(screen.getByRole("button", { name: /switch to light theme/i })).toBeInTheDocument();
+  });
 });

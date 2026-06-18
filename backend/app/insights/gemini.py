@@ -52,6 +52,7 @@ _RESPONSE_SCHEMA = {
 
 
 def _build_prompt(data: CarbonInput, result: FootprintResult) -> str:
+    """Build the prompt for Gemini detailing the user's footprint breakdown and context."""
     return (
         "Carbon footprint breakdown (kg CO2e per year):\n"
         f"{json.dumps(result.breakdown_kg)}\n"

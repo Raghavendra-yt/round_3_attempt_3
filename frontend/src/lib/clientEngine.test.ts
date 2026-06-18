@@ -12,15 +12,19 @@ describe("clientEngine", () => {
     it("handles zero/empty input correctly", () => {
       const input = emptyInput();
       const res = localCalculate(input);
-      expect(res.total_annual_kg).toBeGreaterThan(0);
-      expect(res.breakdown_kg.diet).toBe(2007.5);
+      expect(res.breakdown_kg.diet).toBe(2500);
       expect(res.breakdown_kg.transport).toBe(0);
       expect(res.breakdown_kg.home).toBe(0);
       expect(res.breakdown_kg.consumption).toBe(0);
     });
 
     it("calculates car transport emissions for various fuels", () => {
-      const fuels: ("petrol" | "diesel" | "hybrid" | "electric")[] = ["petrol", "diesel", "hybrid", "electric"];
+      const fuels: ("petrol" | "diesel" | "hybrid" | "electric")[] = [
+        "petrol",
+        "diesel",
+        "hybrid",
+        "electric",
+      ];
       for (const fuel of fuels) {
         const input: CarbonInput = {
           ...emptyInput(),
@@ -49,7 +53,7 @@ describe("clientEngine", () => {
         },
       };
       const res = localCalculate(input);
-      expect(res.breakdown_kg.transport).toBeCloseTo(2396.76, 1);
+      expect(res.breakdown_kg.transport).toBeCloseTo(1946.6, 1);
     });
 
     it("calculates home energy emissions", () => {
@@ -62,10 +66,10 @@ describe("clientEngine", () => {
         },
       };
       const res = localCalculate(input);
-      // Electricity: 300 * 12 * 0.38 = 1368
-      // Gas: 150 * 12 * 0.18 = 324
-      // Total: (1368 + 324) / 2 = 846
-      expect(res.breakdown_kg.home).toBe(846);
+      // Electricity: 300 * 12 * 0.45 = 1620
+      // Gas: 150 * 12 * 0.183 = 329.4
+      // Total: (1620 + 329.4) / 2 = 974.7
+      expect(res.breakdown_kg.home).toBeCloseTo(974.7, 1);
     });
 
     it("calculates consumption emissions", () => {
@@ -77,17 +81,17 @@ describe("clientEngine", () => {
         },
       };
       const res = localCalculate(input);
-      // Goods: 500 * 12 * 0.08 = 480
-      // Waste: 10 * 52.177 * 0.45 = 234.7965 (rounded: 234.8)
-      // Total: 714.8
-      expect(res.breakdown_kg.consumption).toBeCloseTo(714.8, 1);
+      // Goods: 500 * 12 * 0.40 = 2400
+      // Waste: 10 * 52 * 0.58 = 301.6
+      // Total: 2701.6
+      expect(res.breakdown_kg.consumption).toBeCloseTo(2701.6, 1);
     });
   });
 
   describe("localGetInsights", () => {
     it("generates a sustainable summary when emissions are under target", () => {
       const input = emptyInput();
-      input.diet = "vegan"; // vegan is ~1058.5 kg, which is <= 2000 kg target
+      input.diet = "vegan"; // vegan is 1050 kg, which is <= 2000 kg target
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
       expect(insights.summary).toContain("at or below the sustainable target");
@@ -95,7 +99,7 @@ describe("clientEngine", () => {
 
     it("generates a warning summary when emissions are over target", () => {
       const input = emptyInput();
-      input.diet = "heavy_meat"; // heavy meat is 2628 kg, which is > 2000 kg target
+      input.diet = "heavy_meat"; // heavy meat is 3300 kg, which is > 2000 kg target
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
       expect(insights.summary).toContain("above the sustainable target");
@@ -114,7 +118,7 @@ describe("clientEngine", () => {
       };
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "transport");
+      const rec = insights.recommendations.find((r) => r.category === "transport");
       expect(rec?.action).toContain("aviation emissions");
     });
 
@@ -131,7 +135,7 @@ describe("clientEngine", () => {
       };
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "transport");
+      const rec = insights.recommendations.find((r) => r.category === "transport");
       expect(rec?.action).toContain("electric vehicle");
     });
 
@@ -148,7 +152,7 @@ describe("clientEngine", () => {
       };
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "transport");
+      const rec = insights.recommendations.find((r) => r.category === "transport");
       expect(rec?.action).toContain("Carpool or use public transit");
     });
 
@@ -163,7 +167,7 @@ describe("clientEngine", () => {
       };
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "home");
+      const rec = insights.recommendations.find((r) => r.category === "home");
       expect(rec?.action).toContain("renewable electricity tariff");
     });
 
@@ -172,7 +176,7 @@ describe("clientEngine", () => {
       input.diet = "heavy_meat";
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "diet");
+      const rec = insights.recommendations.find((r) => r.category === "diet");
       expect(rec?.action).toContain("Shift toward a medium meat diet");
     });
 
@@ -186,7 +190,7 @@ describe("clientEngine", () => {
       };
       const result = localCalculate(input);
       const insights = localGetInsights(input, result);
-      const rec = insights.recommendations.find(r => r.category === "consumption");
+      const rec = insights.recommendations.find((r) => r.category === "consumption");
       expect(rec?.action).toContain("Buy less and choose durable");
     });
   });

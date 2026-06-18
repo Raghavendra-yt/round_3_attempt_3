@@ -22,10 +22,18 @@ if (typeof window !== "undefined") {
       },
       key(index: number) {
         return Array.from(store.keys())[index] ?? null;
-      }
+      },
     };
-    Object.defineProperty(window, "localStorage", { value: mockStorage, writable: true, configurable: true });
-    Object.defineProperty(globalThis, "localStorage", { value: mockStorage, writable: true, configurable: true });
+    Object.defineProperty(window, "localStorage", {
+      value: mockStorage,
+      writable: true,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, "localStorage", {
+      value: mockStorage,
+      writable: true,
+      configurable: true,
+    });
   }
 }
 
@@ -34,4 +42,3 @@ import * as axeMatchers from "vitest-axe/matchers";
 import { expect } from "vitest";
 
 expect.extend(axeMatchers);
-

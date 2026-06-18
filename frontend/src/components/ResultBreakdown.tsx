@@ -33,10 +33,7 @@ export function ResultBreakdown({ result }: Props) {
       </p>
 
       <h3>Breakdown by category</h3>
-      <div
-        role="img"
-        aria-label="Bar chart of emissions by category, values listed in the table below"
-      >
+      <div aria-hidden="true" className="bar-chart">
         {entries.map(([key, value]) => (
           <div className="bar-row" key={key}>
             <span>{categoryLabel(key)}</span>

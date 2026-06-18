@@ -20,10 +20,9 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const err: ApiError = Object.assign(
-      new Error(`Request to ${path} failed (${res.status})`),
-      { status: res.status },
-    );
+    const err: ApiError = Object.assign(new Error(`Request to ${path} failed (${res.status})`), {
+      status: res.status,
+    });
     throw err;
   }
   return (await res.json()) as T;
@@ -88,10 +87,9 @@ export async function listEntries(deviceId: string): Promise<Entry[]> {
   try {
     const res = await fetch(`/api/entries/${encodeURIComponent(deviceId)}`);
     if (!res.ok) {
-      const err: ApiError = Object.assign(
-        new Error(`Failed to load history (${res.status})`),
-        { status: res.status },
-      );
+      const err: ApiError = Object.assign(new Error(`Failed to load history (${res.status})`), {
+        status: res.status,
+      });
       throw err;
     }
     return (await res.json()) as Entry[];

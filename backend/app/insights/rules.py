@@ -20,6 +20,7 @@ _FLIGHT_REDUCTION_SHARE = 0.5  # replace/combine flights → roughly halve aviat
 _HOME_ENERGY_REDUCTION_SHARE = 0.33  # renewable tariff + insulation → ~a third
 _CONSUMPTION_REDUCTION_SHARE = 0.25  # durable/second-hand goods, less landfill
 _GENERIC_TRANSPORT_REDUCTION_SHARE = 0.2  # carpooling/transit for routine trips
+_KG_PER_TONNE = 1000.0
 
 # Diet types ordered from highest to lowest annual footprint.
 _DIET_LADDER = [
@@ -33,6 +34,7 @@ _DIET_LADDER = [
 
 
 def _transport_recommendation(data: CarbonInput, amount: float) -> Recommendation | None:
+    """Recommend reduction actions for the transport category based on travel habits."""
     t = data.transport
     flights_km = (
         t.short_haul_flights_per_year * factors.SHORT_HAUL_TRIP_KM
@@ -71,6 +73,7 @@ def _transport_recommendation(data: CarbonInput, amount: float) -> Recommendatio
 
 
 def _home_recommendation(amount: float) -> Recommendation | None:
+    """Recommend reduction actions for home energy footprint."""
     if amount <= 0:
         return None
     return Recommendation(
@@ -82,6 +85,7 @@ def _home_recommendation(amount: float) -> Recommendation | None:
 
 
 def _diet_recommendation(data: CarbonInput) -> Recommendation | None:
+    """Recommend dietary shifts toward lower-emission options."""
     current = data.diet
     idx = _DIET_LADDER.index(current)
     if idx >= len(_DIET_LADDER) - 1:
@@ -100,6 +104,7 @@ def _diet_recommendation(data: CarbonInput) -> Recommendation | None:
 
 
 def _consumption_recommendation(amount: float) -> Recommendation | None:
+    """Recommend reduction actions for general spending and household waste."""
     if amount <= 0:
         return None
     return Recommendation(
@@ -133,13 +138,13 @@ def generate_rule_based_insights(data: CarbonInput, result: FootprintResult) -> 
     if total <= target:
         summary = (
             f"Your estimated footprint is {result.total_annual_tonnes} t CO2e/yr — at or below "
-            f"the sustainable target of {target / 1000:.1f} t. Keep it up, and lock in these habits."
+            f"the sustainable target of {target / _KG_PER_TONNE:.1f} t. Keep it up, and lock in these habits."
         )
     else:
-        over = round((total - target) / 1000, 2)
+        over = round((total - target) / _KG_PER_TONNE, 2)
         summary = (
             f"Your estimated footprint is {result.total_annual_tonnes} t CO2e/yr, about {over} t "
-            f"above the sustainable target of {target / 1000:.1f} t. The actions below target your "
+            f"above the sustainable target of {target / _KG_PER_TONNE:.1f} t. The actions below target your "
             "biggest sources first for the fastest reductions."
         )
 

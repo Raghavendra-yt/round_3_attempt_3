@@ -1,7 +1,7 @@
 /* Accessible premium theme. Colors chosen to meet WCAG AA contrast (>= 4.5:1 for text)
    against their backgrounds. Layout is responsive and respects reduced motion. */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap");
 
 :root {
   --bg-gradient: radial-gradient(circle at 50% 0%, #0e1726 0%, #050811 100%);
@@ -18,6 +18,33 @@
   --radius: 16px;
   --shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
   --glass-blur: blur(16px);
+  --header-bg: rgba(5, 8, 17, 0.7);
+  --input-bg: rgba(10, 15, 26, 0.8);
+  --row-hover: rgba(255, 255, 255, 0.02);
+  --rec-bg: rgba(16, 185, 129, 0.04);
+  --rec-hover-bg: rgba(16, 185, 129, 0.07);
+  --rec-border: rgba(16, 185, 129, 0.08);
+}
+
+:root[data-theme="light"] {
+  --bg-gradient: radial-gradient(circle at 50% 0%, #f0fdf4 0%, #e2e8f0 100%);
+  --surface: rgba(255, 255, 255, 0.75);
+  --surface-hover: rgba(255, 255, 255, 0.95);
+  --text: #0f172a;
+  --muted: #475569;
+  --primary: #059669;
+  --primary-dark: #047857;
+  --accent: #e11d48;
+  --border: rgba(15, 23, 42, 0.08);
+  --border-hover: rgba(5, 150, 105, 0.25);
+  --focus: #2563eb;
+  --shadow: 0 8px 32px 0 rgba(15, 23, 42, 0.08);
+  --header-bg: rgba(248, 250, 252, 0.85);
+  --input-bg: #ffffff;
+  --row-hover: rgba(15, 23, 42, 0.02);
+  --rec-bg: rgba(5, 150, 105, 0.05);
+  --rec-hover-bg: rgba(5, 150, 105, 0.08);
+  --rec-border: rgba(5, 150, 105, 0.12);
 }
 
 * {
@@ -26,12 +53,19 @@
 
 body {
   margin: 0;
-  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  font-family:
+    "Outfit",
+    system-ui,
+    -apple-system,
+    sans-serif;
   background: var(--bg-gradient);
   background-attachment: fixed;
   color: var(--text);
   line-height: 1.6;
   min-height: 100vh;
+  transition:
+    background 0.3s ease,
+    color 0.3s ease;
 }
 
 /* Custom scrollbars */
@@ -72,13 +106,18 @@ body {
 }
 
 header.app-header {
-  background: rgba(5, 8, 17, 0.7);
+  position: relative;
+  background: var(--header-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-bottom: 1px solid var(--border);
-  color: #fff;
+  color: var(--text);
   padding: 2.5rem 1.25rem;
   text-align: center;
+  transition:
+    background-color 0.3s ease,
+    color 0.3s ease,
+    border-color 0.3s ease;
 }
 header.app-header h1 {
   margin: 0;
@@ -152,9 +191,13 @@ select {
   padding: 0.75rem 1rem;
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: rgba(10, 15, 26, 0.8);
+  background: var(--input-bg);
   color: var(--text);
-  transition: all 0.2s ease;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    box-shadow 0.3s ease;
 }
 input:hover,
 select:hover {
@@ -280,16 +323,18 @@ legend {
 .recommendation {
   border-left: 4px solid var(--primary);
   padding: 1rem 1.25rem;
-  background: rgba(16, 185, 129, 0.04);
+  background: var(--rec-bg);
   border-radius: 0 var(--radius) var(--radius) 0;
   margin: 1rem 0;
-  border-top: 1px solid rgba(16, 185, 129, 0.08);
-  border-right: 1px solid rgba(16, 185, 129, 0.08);
-  border-bottom: 1px solid rgba(16, 185, 129, 0.08);
-  transition: background-color 0.2s ease;
+  border-top: 1px solid var(--rec-border);
+  border-right: 1px solid var(--rec-border);
+  border-bottom: 1px solid var(--rec-border);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
 }
 .recommendation:hover {
-  background: rgba(16, 185, 129, 0.07);
+  background: var(--rec-hover-bg);
 }
 .recommendation strong {
   color: #34d399;
@@ -339,7 +384,7 @@ table.history tbody tr {
   transition: background-color 0.2s ease;
 }
 table.history tbody tr:hover {
-  background-color: rgba(255, 255, 255, 0.02);
+  background-color: var(--row-hover);
 }
 
 .error {
@@ -398,3 +443,35 @@ table.history tbody tr:hover {
   margin-inline: auto;
 }
 
+/* Premium theme toggle styling */
+.theme-toggle {
+  position: absolute;
+  top: 1.5rem;
+  right: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: 0.6rem;
+  border-radius: 50%;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease,
+    color 0.3s ease,
+    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: var(--shadow);
+}
+.theme-toggle:hover {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+  transform: rotate(15deg) scale(1.08);
+}
+.theme-toggle:active {
+  transform: scale(0.95);
+}
+.theme-toggle svg {
+  display: block;
+}
