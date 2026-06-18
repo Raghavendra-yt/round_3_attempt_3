@@ -14,10 +14,10 @@ function generateId(): string {
 /** Return the persistent anonymous device id, creating one if needed. */
 export function getDeviceId(): string {
   try {
-    const existing = localStorage.getItem(STORAGE_KEY);
+    const existing = window.localStorage.getItem(STORAGE_KEY);
     if (existing) return existing;
     const id = generateId();
-    localStorage.setItem(STORAGE_KEY, id);
+    window.localStorage.setItem(STORAGE_KEY, id);
     return id;
   } catch {
     // localStorage unavailable (e.g. privacy mode) — use an ephemeral id.

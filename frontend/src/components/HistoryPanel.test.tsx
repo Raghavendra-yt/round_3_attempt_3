@@ -77,4 +77,10 @@ describe("HistoryPanel", () => {
     // One header row plus one row per entry.
     expect(screen.getAllByRole("row")).toHaveLength(4);
   });
+
+  it("does not show a trend announcement when there is only one entry", () => {
+    const entries = [makeEntry("e1", "2026-01-01T10:00:00Z", 5.0)];
+    render(<HistoryPanel entries={entries} />);
+    expect(screen.queryByText(/since your last entry/i)).not.toBeInTheDocument();
+  });
 });

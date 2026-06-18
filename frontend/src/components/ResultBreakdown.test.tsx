@@ -35,4 +35,18 @@ describe("ResultBreakdown", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByRole("rowheader", { name: "Diet" })).toBeInTheDocument();
   });
+
+  it("renders with 'under' class when under target", () => {
+    const underResult = {
+      ...result,
+      comparison: {
+        ...result.comparison,
+        ratio_to_sustainable_target: 0.8,
+      },
+    };
+    render(<ResultBreakdown result={underResult} />);
+    const totalEl = screen.getByText(/5 t CO₂e/i);
+    expect(totalEl).toHaveClass("under");
+    expect(totalEl).not.toHaveClass("over");
+  });
 });

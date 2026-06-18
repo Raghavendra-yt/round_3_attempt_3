@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import { NumberField } from "./NumberField";
@@ -49,5 +49,14 @@ describe("NumberField", () => {
     expect(input).toHaveAttribute("max", "50");
     expect(input).toHaveAttribute("step", "1");
     expect(input).toHaveAttribute("inputmode", "numeric");
+  });
+
+  it("defaults to 0 when input value is NaN", () => {
+    const onChange = vi.fn();
+    render(<NumberField id="n" label="Amount" max={100} value={0} onChange={onChange} />);
+    const input = screen.getByLabelText("Amount");
+    Object.defineProperty(input, "value", { value: "abc", writable: true, configurable: true });
+    fireEvent.change(input);
+    expect(onChange).toHaveBeenLastCalledWith(0);
   });
 });

@@ -1,8 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "vitest-axe";
 import App from "./App";
+import { useFootprint } from "./hooks/useFootprint";
 import type { FootprintResult, InsightsResponse } from "./lib/types";
 
 // Mock the API layer so the integration test runs without a backend.
@@ -108,5 +109,26 @@ describe("App", () => {
     await waitFor(() => screen.getByRole("button", { name: /save this entry/i }));
     await userEvent.click(screen.getByRole("button", { name: /save this entry/i }));
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i));
+  });
+
+  it("handles history load failure gracefully", async () => {
+    vi.mocked(api.listEntries).mockRejectedValueOnce(new Error("load failed"));
+    await renderApp();
+    expect(screen.getByText(/no saved entries yet/i)).toBeInTheDocument();
+  });
+
+  it("does not save when there is no calculation result", async () => {
+    let hookRef: any;
+    function TestComponent() {
+      hookRef = useFootprint();
+      return null;
+    }
+    await act(async () => {
+      render(<TestComponent />);
+    });
+    await act(async () => {
+      await hookRef.save();
+    });
+    expect(api.saveEntry).not.toHaveBeenCalled();
   });
 });
