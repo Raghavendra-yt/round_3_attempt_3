@@ -21,7 +21,7 @@ to [Semantic Versioning](https://semver.org/).
 - Screen-reader announcements (`role="status"`) for asynchronous results,
   `aria-busy` on busy buttons, `aria-describedby` hint association, and
   browser-level input bounds mirroring the API schema.
-- Project meta: LICENSE (MIT), CONTRIBUTING guide, architecture notes,
+- Project meta: CONTRIBUTING guide, architecture notes,
   `.editorconfig`, and pre-commit hooks.
 
 ### Changed
