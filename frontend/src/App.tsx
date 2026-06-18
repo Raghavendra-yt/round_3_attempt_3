@@ -14,9 +14,11 @@ export default function App() {
 
   return (
     <>
-      <a className="skip-link" href="#main">
-        Skip to main content
-      </a>
+      <nav aria-label="Skip navigation">
+        <a className="skip-link" href="#main">
+          Skip to main content
+        </a>
+      </nav>
       <header className="app-header">
         <h1>Carbon Footprint Awareness Platform</h1>
         <p>Understand, track, and reduce your carbon footprint.</p>
@@ -46,6 +48,13 @@ export default function App() {
 
         <HistoryPanel entries={entries} />
       </main>
+
+      <footer className="app-footer">
+        <p>
+          Built with React &amp; TypeScript. Estimate your emissions, get personalized
+          recommendations, and track your progress over time.
+        </p>
+      </footer>
     </>
   );
 }

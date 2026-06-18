@@ -384,3 +384,17 @@ table.history tbody tr:hover {
   }
 }
 
+.app-footer {
+  text-align: center;
+  padding: 2rem 1.25rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  border-top: 1px solid var(--border);
+  margin-top: 2rem;
+}
+.app-footer p {
+  margin: 0;
+  max-width: 880px;
+  margin-inline: auto;
+}
+

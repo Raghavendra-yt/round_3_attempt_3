@@ -2,6 +2,16 @@
 
 import type { CarbonInput, Entry, FootprintResult, InsightsResponse } from "./types";
 
+/** Error with an HTTP status code attached, thrown by postJson on non-2xx. */
+interface ApiError extends Error {
+  status: number;
+}
+
+/** Type guard: checks whether an unknown value is an ApiError. */
+function isApiError(err: unknown): err is ApiError {
+  return err instanceof Error && typeof (err as ApiError).status === "number";
+}
+
 /** POST a JSON body and parse the JSON response, throwing on non-2xx status. */
 async function postJson<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(path, {
@@ -10,16 +20,18 @@ async function postJson<T>(path: string, body: unknown): Promise<T> {
     body: JSON.stringify(body),
   });
   if (!res.ok) {
-    const err = new Error(`Request to ${path} failed (${res.status})`);
-    (err as any).status = res.status;
+    const err: ApiError = Object.assign(
+      new Error(`Request to ${path} failed (${res.status})`),
+      { status: res.status },
+    );
     throw err;
   }
   return (await res.json()) as T;
 }
 
 /** Determine if an error is a real backend failure that should be thrown instead of falling back. */
-function shouldThrow(err: any): boolean {
-  if (err && typeof err.status === "number") {
+function shouldThrow(err: unknown): boolean {
+  if (isApiError(err)) {
     // If the status is 404 (Not Found) or 405 (Method Not Allowed), we fall back
     // because static hosts like GitHub Pages return these for API calls.
     if (err.status === 404 || err.status === 405) {
@@ -36,7 +48,7 @@ import { localCalculate, localGetInsights, localSaveEntry, localListEntries } fr
 export async function calculate(input: CarbonInput): Promise<FootprintResult> {
   try {
     return await postJson<FootprintResult>("/api/calculate", input);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (shouldThrow(err)) throw err;
     return localCalculate(input);
   }
@@ -46,7 +58,7 @@ export async function calculate(input: CarbonInput): Promise<FootprintResult> {
 export async function getInsights(input: CarbonInput): Promise<InsightsResponse> {
   try {
     return await postJson<InsightsResponse>("/api/insights", input);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (shouldThrow(err)) throw err;
     const res = localCalculate(input);
     return localGetInsights(input, res);
@@ -65,7 +77,7 @@ export async function saveEntry(
       input,
       result,
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (shouldThrow(err)) throw err;
     return localSaveEntry(deviceId, input, result);
   }
@@ -76,12 +88,14 @@ export async function listEntries(deviceId: string): Promise<Entry[]> {
   try {
     const res = await fetch(`/api/entries/${encodeURIComponent(deviceId)}`);
     if (!res.ok) {
-      const err = new Error(`Failed to load history (${res.status})`);
-      (err as any).status = res.status;
+      const err: ApiError = Object.assign(
+        new Error(`Failed to load history (${res.status})`),
+        { status: res.status },
+      );
       throw err;
     }
     return (await res.json()) as Entry[];
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (shouldThrow(err)) throw err;
     return localListEntries(deviceId);
   }

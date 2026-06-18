@@ -118,7 +118,7 @@ describe("App", () => {
   });
 
   it("does not save when there is no calculation result", async () => {
-    let hookRef: any;
+    let hookRef: ReturnType<typeof useFootprint>;
     function TestComponent() {
       hookRef = useFootprint();
       return null;
