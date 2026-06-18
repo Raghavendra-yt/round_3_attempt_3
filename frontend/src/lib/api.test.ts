@@ -70,4 +70,49 @@ describe("api client", () => {
     mockFetch(500, {});
     await expect(api.listEntries("dev-abc12345")).rejects.toThrow(/500/);
   });
+
+  it("falls back to local client calculation when the server returns 404 or 405", async () => {
+    mockFetch(404, {});
+    const res = await api.calculate(emptyInput());
+    expect(res).toBeDefined();
+    expect(res.total_annual_kg).toBeGreaterThan(0);
+  });
+
+  it("falls back to local client insights when the server returns 404 or 405", async () => {
+    mockFetch(405, {});
+    const res = await api.getInsights(emptyInput());
+    expect(res).toBeDefined();
+    expect(res.recommendations.length).toBeGreaterThan(0);
+  });
+
+  it("falls back to local client saveEntry when the server returns 404 or 405", async () => {
+    mockFetch(404, {});
+    const res = await api.saveEntry("dev-abc12345", emptyInput(), result);
+    expect(res).toBeDefined();
+    expect(res.id).toBeDefined();
+    expect(res.device_id).toBe("dev-abc12345");
+  });
+
+  it("falls back to local client listEntries when the server returns 404 or 405", async () => {
+    mockFetch(405, {});
+    const res = await api.listEntries("dev-abc12345");
+    expect(Array.isArray(res)).toBe(true);
+  });
+
+  it("falls back to local client calculation when the server throws a network error (no status)", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("Failed to fetch")));
+    const res = await api.calculate(emptyInput());
+    expect(res).toBeDefined();
+    expect(res.total_annual_kg).toBeGreaterThan(0);
+  });
+
+  it("throws when calculation fails with a non-404/405 error", async () => {
+    mockFetch(500, {});
+    await expect(api.calculate(emptyInput())).rejects.toThrow(/500/);
+  });
+
+  it("throws when saveEntry fails with a non-404/405 error", async () => {
+    mockFetch(500, {});
+    await expect(api.saveEntry("dev-abc12345", emptyInput(), result)).rejects.toThrow(/500/);
+  });
 });

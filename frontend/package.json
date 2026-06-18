@@ -13,7 +13,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "predeploy": "cross-env GITHUB_PAGES=true npm run build",
+    "deploy": "gh-pages -d dist"
   },
   "dependencies": {
     "react": "18.3.1",
@@ -29,9 +31,11 @@
     "@vitejs/plugin-react": "4.3.4",
     "@vitest/coverage-v8": "2.1.8",
     "axe-core": "4.10.2",
+    "cross-env": "^10.1.0",
     "eslint": "9.39.4",
     "eslint-plugin-jsx-a11y": "6.10.2",
     "eslint-plugin-react-hooks": "7.1.1",
+    "gh-pages": "^6.3.0",
     "globals": "17.6.0",
     "jsdom": "25.0.1",
     "prettier": "3.8.4",
