@@ -1,27 +1,13 @@
-"""Firestore-backed EntryRepository (Google Cloud Native mode).
-
-Entries are stored anonymously under ``devices/{device_id}/entries/{id}`` —
-keyed by a client-generated random device id, so no personal account or login is
-required. Authentication is via Application Default Credentials (the Cloud Run
-service account), so there is no credential file in the codebase.
-
-The Firestore client is imported lazily so that importing this module never
-requires the dependency or credentials until the backend is actually selected.
-"""
+"""Firestore-backed Repository (Google Cloud Native mode) for Gamified Activity/XP Tracker."""
 
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timezone
-
-from app.models import CarbonInput, Entry, FootprintResult
-
-_COLLECTION = "devices"
-_SUBCOLLECTION = "entries"
+from app.models import ActivityLog, UserProfile
+from app.repository.base import Repository
 
 
-class FirestoreEntryRepository:
-    """EntryRepository backed by Firestore subcollections per device."""
+class FirestoreRepository(Repository):
+    """Repository backed by Firestore collections/documents."""
 
     def __init__(self, project_id: str) -> None:
         """Create a Firestore client for the given project (auth via ADC)."""
@@ -29,53 +15,44 @@ class FirestoreEntryRepository:
 
         self._db = firestore.Client(project=project_id)
 
-    def add(self, device_id: str, data: CarbonInput, result: FootprintResult) -> Entry:
-        """Persist a new entry under the device and return it with id/timestamp."""
-        entry_id = uuid.uuid4().hex
-        created_at = datetime.now(timezone.utc).isoformat()
-        doc = (
-            self._db.collection(_COLLECTION)
-            .document(device_id)
-            .collection(_SUBCOLLECTION)
-            .document(entry_id)
-        )
-        doc.set(
-            {
-                "created_at": created_at,
-                "input": data.model_dump(mode="json"),
-                "result": result.model_dump(mode="json"),
-            }
-        )
-        return Entry(
-            id=entry_id,
-            created_at=created_at,
-            device_id=device_id,
-            input=data,
-            result=result,
-        )
+    def get_profile(self, device_id: str) -> UserProfile:
+        """Fetch the UserProfile for a device, or return a default profile if not found."""
+        doc = self._db.collection("devices").document(device_id).get()
+        if not doc.exists:
+            # Create, save, and return a default profile
+            profile = UserProfile(device_id=device_id)
+            self.save_profile(profile)
+            return profile
+        return UserProfile.model_validate(doc.to_dict())
 
-    def list_for_device(self, device_id: str, limit: int = 50) -> list[Entry]:
-        """Return the device's entries, newest first."""
+    def save_profile(self, profile: UserProfile) -> None:
+        """Persist/update a user's profile."""
+        doc = self._db.collection("devices").document(profile.device_id)
+        doc.set(profile.model_dump(mode="json"))
+
+    def add_activity(self, activity: ActivityLog) -> None:
+        """Log a new activity under the device's subcollection."""
+        doc = (
+            self._db.collection("devices")
+            .document(activity.device_id)
+            .collection("activities")
+            .document(activity.id)
+        )
+        doc.set(activity.model_dump(mode="json"))
+
+    def list_activities(self, device_id: str, limit: int = 50) -> list[ActivityLog]:
+        """List recent activities for the device, ordered by date descending."""
         from google.cloud import firestore  # lazy import
 
         snapshots = (
-            self._db.collection(_COLLECTION)
+            self._db.collection("devices")
             .document(device_id)
-            .collection(_SUBCOLLECTION)
-            .order_by("created_at", direction=firestore.Query.DESCENDING)
+            .collection("activities")
+            .order_by("date", direction=firestore.Query.DESCENDING)
             .limit(limit)
             .stream()
         )
-        entries: list[Entry] = []
+        activities: list[ActivityLog] = []
         for snap in snapshots:
-            raw = snap.to_dict()
-            entries.append(
-                Entry(
-                    id=snap.id,
-                    created_at=raw["created_at"],
-                    device_id=device_id,
-                    input=CarbonInput.model_validate(raw["input"]),
-                    result=FootprintResult.model_validate(raw["result"]),
-                )
-            )
-        return entries
+            activities.append(ActivityLog.model_validate(snap.to_dict()))
+        return activities

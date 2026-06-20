@@ -1,151 +1,212 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, act } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { axe } from "vitest-axe";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import App from "./App";
-import { useFootprint } from "./hooks/useFootprint";
-import type { FootprintResult, InsightsResponse } from "./lib/types";
+import * as api from "./lib/api";
+import { UserProfile, ActivityLog } from "./lib/types";
 
-// Mock the API layer so the integration test runs without a backend.
+// Mock the API module
 vi.mock("./lib/api", () => ({
-  calculate: vi.fn(),
-  getInsights: vi.fn(),
-  saveEntry: vi.fn(),
-  listEntries: vi.fn(),
+  fetchProfile: vi.fn(),
+  fetchActivities: vi.fn(),
+  logActivity: vi.fn(),
 }));
 
-import * as api from "./lib/api";
+const mockProfile: UserProfile = {
+  device_id: "test",
+  total_emissions: 1200,
+  xp: 150,
+  level: 4,
+  streak: 6,
+  challenges: {},
+};
 
-const result: FootprintResult = {
-  breakdown_kg: { transport: 2000, home: 1000, diet: 1500, consumption: 500 },
-  total_annual_kg: 5000,
-  total_annual_tonnes: 5.0,
-  comparison: {
-    global_average_annual_kg: 4800,
-    sustainable_target_annual_kg: 2000,
-    ratio_to_global_average: 1.04,
-    ratio_to_sustainable_target: 2.5,
+const mockActivities: ActivityLog[] = [
+  {
+    id: "log-1",
+    date: "Today, 08:30",
+    category: "transport",
+    activity: "Petrol Car - 15km",
+    impact: 2.8,
+    device_id: "test",
   },
-};
+  {
+    id: "log-2",
+    date: "Yesterday",
+    category: "food",
+    activity: "Average Meat Diet",
+    impact: 5.5,
+    device_id: "test",
+  },
+  {
+    id: "log-3",
+    date: "Oct 24, 2023",
+    category: "utilities",
+    activity: "Electricity - 12 KWh",
+    impact: 4.1,
+    device_id: "test",
+  },
+];
 
-const insights: InsightsResponse = {
-  summary: "Your footprint is above the sustainable target.",
-  recommendations: [
-    { category: "transport", action: "Drive less", estimated_annual_savings_kg: 400 },
-  ],
-  source: "rules",
-};
-
-beforeEach(() => {
-  vi.clearAllMocks();
-  vi.mocked(api.listEntries).mockResolvedValue([]);
-  vi.mocked(api.calculate).mockResolvedValue(result);
-  vi.mocked(api.getInsights).mockResolvedValue(insights);
-  vi.mocked(api.saveEntry).mockResolvedValue({
-    id: "e1",
-    created_at: new Date().toISOString(),
-    device_id: "dev-123",
-    input: {} as never,
-    result,
-  });
-});
-
-/** Render the app and wait for the initial history load to settle. */
-async function renderApp() {
-  const view = render(<App />);
-  await waitFor(() => expect(api.listEntries).toHaveBeenCalled());
-  return view;
-}
-
-describe("App", () => {
-  it("renders with no accessibility violations", async () => {
-    const { container } = await renderApp();
-    expect(await axe(container)).toHaveNoViolations();
+describe("EcoTrack App Dashboard", () => {
+  beforeEach(() => {
+    vi.mocked(api.fetchProfile).mockResolvedValue(mockProfile);
+    vi.mocked(api.fetchActivities).mockResolvedValue(mockActivities);
+    vi.mocked(api.logActivity).mockImplementation(async (act) => ({
+      ...act,
+      id: "new-log",
+      date: "Just now",
+      device_id: "test",
+    }));
   });
 
-  it("calculates and shows results plus personalized insights", async () => {
-    await renderApp();
-    await userEvent.click(screen.getByRole("button", { name: /calculate my footprint/i }));
-
-    await waitFor(() => expect(screen.getByText(/your estimated footprint/i)).toBeInTheDocument());
-    expect(screen.getByRole("heading", { name: /personalized insights/i })).toBeInTheDocument();
-    expect(screen.getByText(/drive less/i)).toBeInTheDocument();
-    expect(api.calculate).toHaveBeenCalledTimes(1);
-  });
-
-  it("announces readiness to screen readers via the status live region", async () => {
-    await renderApp();
-    await userEvent.click(screen.getByRole("button", { name: /calculate my footprint/i }));
-    await waitFor(() =>
-      expect(screen.getByRole("status")).toHaveTextContent(/results .* are ready below/i),
-    );
-  });
-
-  it("saves an entry and reloads history", async () => {
-    await renderApp();
-    await userEvent.click(screen.getByRole("button", { name: /calculate my footprint/i }));
-    await waitFor(() => screen.getByRole("button", { name: /save this entry/i }));
-    await userEvent.click(screen.getByRole("button", { name: /save this entry/i }));
-
-    await waitFor(() => expect(api.saveEntry).toHaveBeenCalledTimes(1));
-    // listEntries: once on mount, once after save.
-    expect(api.listEntries).toHaveBeenCalledTimes(2);
-    await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(/entry saved/i));
-  });
-
-  it("shows an error message when calculation fails", async () => {
-    vi.mocked(api.calculate).mockRejectedValueOnce(new Error("boom"));
-    await renderApp();
-    await userEvent.click(screen.getByRole("button", { name: /calculate my footprint/i }));
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(/something went wrong/i),
-    );
-  });
-
-  it("shows an error message when saving fails", async () => {
-    vi.mocked(api.saveEntry).mockRejectedValueOnce(new Error("boom"));
-    await renderApp();
-    await userEvent.click(screen.getByRole("button", { name: /calculate my footprint/i }));
-    await waitFor(() => screen.getByRole("button", { name: /save this entry/i }));
-    await userEvent.click(screen.getByRole("button", { name: /save this entry/i }));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(/could not save/i));
-  });
-
-  it("handles history load failure gracefully", async () => {
-    vi.mocked(api.listEntries).mockRejectedValueOnce(new Error("load failed"));
-    await renderApp();
-    expect(screen.getByText(/no saved entries yet/i)).toBeInTheDocument();
-  });
-
-  it("does not save when there is no calculation result", async () => {
-    let hookRef: ReturnType<typeof useFootprint>;
-    function TestComponent() {
-      hookRef = useFootprint();
-      return null;
-    }
-    await act(async () => {
-      render(<TestComponent />);
+  it("renders with correct logo and heading on default Dashboard page", async () => {
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getByText("EcoTrack")).toBeInTheDocument();
     });
-    await act(async () => {
-      await hookRef.save();
-    });
-    expect(api.saveEntry).not.toHaveBeenCalled();
+    expect(screen.getByText("Carbon Management")).toBeInTheDocument();
   });
 
-  it("toggles theme between light and dark", async () => {
-    await renderApp();
-    const toggle = screen.getByRole("button", { name: /switch to light theme/i });
-    expect(toggle).toBeInTheDocument();
+  it("renders navigation items", async () => {
+    render(<App />);
+    await waitFor(() => {
+      expect(screen.getAllByText("Dashboard")[0]).toBeInTheDocument();
+    });
+    expect(screen.getByText("Activity Log")).toBeInTheDocument();
+    expect(screen.getByText("Targets")).toBeInTheDocument();
+  });
 
-    // Toggle to light theme
-    await userEvent.click(toggle);
-    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
-    expect(screen.getByRole("button", { name: /switch to dark theme/i })).toBeInTheDocument();
+  it("handles switching between Dashboard and Targets tabs", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    // Switch to Targets tab
+    const targetsTab = screen.getByText("Targets");
+    fireEvent.click(targetsTab);
+    
+    expect(screen.getByText("Animated Insights & Habits")).toBeInTheDocument();
+  });
 
-    // Toggle back to dark theme
-    const toggleToDark = screen.getByRole("button", { name: /switch to dark theme/i });
-    await userEvent.click(toggleToDark);
-    expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
-    expect(screen.getByRole("button", { name: /switch to light theme/i })).toBeInTheDocument();
+  it("handles quick log interactions on Dashboard page and reduces emissions", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+
+    const walkPill = screen.getByText("Logged a walk");
+    fireEvent.click(walkPill);
+
+    await waitFor(() => {
+      expect(api.logActivity).toHaveBeenCalled();
+    });
+  });
+
+  it("handles day streak checkbox interaction on Targets tab", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Targets"));
+    
+    await waitFor(() => {
+      expect(screen.getByText("6")).toBeInTheDocument();
+    });
+
+    const sundayBtn = screen.getByLabelText("Mark Sun as done");
+    fireEvent.click(sundayBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("7")).toBeInTheDocument();
+    });
+  });
+
+  it("handles challenge state completion transitions on Targets tab", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Targets"));
+
+    await waitFor(() => screen.getAllByRole("button", { name: "Start Challenge" }));
+    const startBtns = screen.getAllByRole("button", { name: "Start Challenge" });
+    const coldWaterBtn = startBtns[0]; // Cold water wash
+    fireEvent.click(coldWaterBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText("Started Cold Water Wash Challenge!")).toBeInTheDocument();
+    });
+  });
+
+  it("triggers level up when crossing XP threshold on Targets tab", async () => {
+    // We override the fetchProfile for this specific test
+    vi.mocked(api.fetchProfile).mockResolvedValue({
+      ...mockProfile,
+      level: 4,
+      xp: 380, // Needs 400 to level up
+    });
+
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Targets"));
+    
+    await waitFor(() => expect(screen.getByText("Level 4")).toBeInTheDocument());
+
+    const startBtns = screen.getAllByRole("button", { name: "Start Challenge" });
+    const ledBtn = startBtns[1]; 
+    fireEvent.click(ledBtn); // Gives 250 XP -> 630 >= 400
+
+    await waitFor(() => {
+      expect(screen.getByText("🎉 LEVEL UP! You are now Level 5!")).toBeInTheDocument();
+    });
+  });
+
+  it("handles switching to Activity Log and renders initial table and banner values", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Activity Log"));
+
+    await waitFor(() => {
+      expect(screen.getByText("Petrol Car - 15km")).toBeInTheDocument();
+      expect(screen.getByText("Average Meat Diet")).toBeInTheDocument();
+      expect(screen.getByText("Electricity - 12 KWh")).toBeInTheDocument();
+    });
+  });
+
+  it("adds a new transport activity entry, updates table, and recalculates impact banner", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Activity Log"));
+
+    await waitFor(() => screen.getByText("Transport"));
+
+    const distInput = screen.getByLabelText("Distance Travelled");
+    fireEvent.change(distInput, { target: { value: "10" } });
+
+    const saveBtn = screen.getByRole("button", { name: "Save Entry" });
+    fireEvent.click(saveBtn);
+
+    await waitFor(() => {
+      expect(api.logActivity).toHaveBeenCalledWith({
+        category: "transport",
+        activity: "Petrol Car - 10km",
+        impact: 1.9,
+      });
+      // The mock returns an object with "Just now", so we can check that it appears
+      expect(screen.getByText("Petrol Car - 10km")).toBeInTheDocument();
+    });
+  });
+
+  it("deletes a log entry and decreases today's impact", async () => {
+    render(<App />);
+    await waitFor(() => screen.getAllByText("Dashboard")[0]);
+    
+    fireEvent.click(screen.getByText("Activity Log"));
+    await waitFor(() => screen.getByText("Petrol Car - 15km"));
+
+    const removeBtns = screen.getAllByRole("button", { name: /Remove log entry/i });
+    fireEvent.click(removeBtns[0]); // Removes the first one (2.8 impact)
+
+    await waitFor(() => {
+      expect(screen.queryByText("Petrol Car - 15km")).not.toBeInTheDocument();
+    });
   });
 });

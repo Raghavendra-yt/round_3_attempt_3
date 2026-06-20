@@ -19,10 +19,46 @@ _MAX_FLIGHTS = 200
 _MAX_USD_MONTH = 1_000_000.0
 _MAX_WASTE_WEEK = 1_000.0
 
+# ── Activities & Gamification ─────────────────────────────────────────
+
+
+class ActivityLogCreate(BaseModel):
+    """Payload to log a single activity."""
+
+    category: str  # "transport", "utilities", "food"
+    activity: str
+    impact: float  # kg CO2e saved or emitted (usually negative for savings)
+
+
+class ActivityLog(ActivityLogCreate):
+    """A stored activity log entry."""
+
+    id: str
+    date: str  # ISO-8601 UTC
+    device_id: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+
+
+class ChallengeState(BaseModel):
+    id: str
+    status: str  # "active", "completed"
+    progress: int = 0
+
+
+class UserProfile(BaseModel):
+    """A user's profile containing XP and streaks."""
+
+    device_id: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
+    total_emissions: float = 8500.0  # Default baseline kg CO2e
+    xp: int = Field(0, ge=0)
+    level: int = Field(1, ge=1)
+    streak: int = Field(1, ge=0)
+    challenges: dict[str, ChallengeState] = Field(default_factory=dict)
+
+
+# ── Legacy models / Input validation ──────────────────────────────────
+
 
 class TransportInput(BaseModel):
-    """Weekly travel habits plus yearly flight counts."""
-
     car_km_per_week: float = Field(0, ge=0, le=_MAX_KM_WEEK)
     car_fuel: CarFuel = CarFuel.PETROL
     public_transit_km_per_week: float = Field(0, ge=0, le=_MAX_KM_WEEK)
@@ -31,23 +67,17 @@ class TransportInput(BaseModel):
 
 
 class HomeInput(BaseModel):
-    """Monthly household energy use, shared across the household size."""
-
     electricity_kwh_per_month: float = Field(0, ge=0, le=_MAX_KWH_MONTH)
     natural_gas_kwh_per_month: float = Field(0, ge=0, le=_MAX_KWH_MONTH)
     household_size: int = Field(1, ge=1, le=50)
 
 
 class ConsumptionInput(BaseModel):
-    """Consumer goods spending and landfill waste."""
-
     goods_spend_usd_per_month: float = Field(0, ge=0, le=_MAX_USD_MONTH)
     waste_kg_per_week: float = Field(0, ge=0, le=_MAX_WASTE_WEEK)
 
 
 class CarbonInput(BaseModel):
-    """Full set of lifestyle inputs for a footprint estimate."""
-
     transport: TransportInput = Field(default_factory=TransportInput)
     home: HomeInput = Field(default_factory=HomeInput)
     diet: DietType = DietType.MEDIUM_MEAT
@@ -55,8 +85,6 @@ class CarbonInput(BaseModel):
 
 
 class Comparison(BaseModel):
-    """The user's total in context: global average and sustainable target."""
-
     global_average_annual_kg: float
     sustainable_target_annual_kg: float
     ratio_to_global_average: float
@@ -64,42 +92,30 @@ class Comparison(BaseModel):
 
 
 class FootprintResult(BaseModel):
-    """Per-category annual breakdown (kg CO2e) plus totals and context."""
-
     breakdown_kg: dict[str, float]
     total_annual_kg: float
     total_annual_tonnes: float
     comparison: Comparison
 
 
-# ── Insights ──────────────────────────────────────────────────────────
 class Recommendation(BaseModel):
-    """One concrete reduction action with a quantified annual saving."""
-
     category: str
     action: str
     estimated_annual_savings_kg: float
 
 
 class InsightsResponse(BaseModel):
-    """Personalized advice: a summary plus ranked recommendations."""
-
     summary: str
     recommendations: list[Recommendation]
-    source: str  # "gemini" | "rules"
+    source: str
 
 
-# ── Entries (tracking history) ────────────────────────────────────────
 class EntryCreate(BaseModel):
-    """Request payload to save a footprint snapshot for an anonymous device."""
-
     device_id: str = Field(min_length=8, max_length=128, pattern=r"^[A-Za-z0-9_-]+$")
     input: CarbonInput
     result: FootprintResult
 
 
 class Entry(EntryCreate):
-    """A stored footprint snapshot, as returned by the API."""
-
     id: str
-    created_at: str  # ISO-8601 UTC
+    created_at: str

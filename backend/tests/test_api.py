@@ -42,24 +42,68 @@ def test_insights_uses_rules_when_gemini_disabled(client):
     assert len(body["recommendations"]) >= 1
 
 
-def test_entries_roundtrip(client):
-    calc = client.post("/api/calculate", json={"diet": "vegan"}).json()
+def test_dashboard_flow(client):
     device_id = "device-test-1234"
-    create = client.post(
-        "/api/entries",
-        json={"device_id": device_id, "input": {"diet": "vegan"}, "result": calc},
+
+    # 1. Fetch initial profile
+    resp = client.get(f"/api/dashboard/profile/{device_id}")
+    assert resp.status_code == 200
+    p = resp.json()
+    assert p["device_id"] == device_id
+    assert p["xp"] == 0
+    assert p["level"] == 1
+    assert p["total_emissions"] == 8500.0
+
+    # 2. Log activity
+    resp = client.post(
+        f"/api/dashboard/activities/{device_id}",
+        json={"category": "transport", "activity": "Carpooling", "impact": -15.5},
     )
-    assert create.status_code == 201
+    assert resp.status_code == 201
+    act = resp.json()
+    assert act["id"]
+    assert act["device_id"] == device_id
+    assert act["category"] == "transport"
+    assert act["activity"] == "Carpooling"
+    assert act["impact"] == -15.5
 
-    listing = client.get(f"/api/entries/{device_id}")
-    assert listing.status_code == 200
-    entries = listing.json()
-    assert len(entries) == 1
-    assert entries[0]["device_id"] == device_id
+    # 3. Verify profile updated (XP + 10, total_emissions - 15.5)
+    resp = client.get(f"/api/dashboard/profile/{device_id}")
+    assert resp.status_code == 200
+    p = resp.json()
+    assert p["xp"] == 10
+    assert p["total_emissions"] == 8500.0 - 15.5
+
+    # 4. Verify listed activities
+    resp = client.get(f"/api/dashboard/activities/{device_id}")
+    assert resp.status_code == 200
+    acts = resp.json()
+    assert len(acts) == 1
+    assert acts[0]["id"] == act["id"]
 
 
-def test_entries_rejects_bad_device_id(client):
-    resp = client.get("/api/entries/short")  # fails min_length / pattern
+def test_dashboard_level_up(client):
+    device_id = "device-lvlup-123"
+    # Get profile to initialize
+    client.get(f"/api/dashboard/profile/{device_id}")
+    # Log 10 activities to get 100 XP (level 1 needs 100 XP to level up)
+    for _ in range(10):
+        resp = client.post(
+            f"/api/dashboard/activities/{device_id}",
+            json={"category": "transport", "activity": "Carpooling", "impact": -1.0},
+        )
+        assert resp.status_code == 201
+
+    # Check level is now 2 and XP reset to 0
+    resp = client.get(f"/api/dashboard/profile/{device_id}")
+    assert resp.status_code == 200
+    p = resp.json()
+    assert p["level"] == 2
+    assert p["xp"] == 0
+
+
+def test_dashboard_rejects_bad_device_id(client):
+    resp = client.get("/api/dashboard/profile/short")
     assert resp.status_code == 422
 
 

@@ -1,25 +1,23 @@
-"""Repository abstraction for tracking entries.
-
-A small interface (Protocol) decouples the API from the storage backend. The
-Firestore implementation is used in production; an in-memory implementation backs
-local development and tests. This is what makes the persistence layer testable
-without a database and swappable without touching route code.
-"""
-
 from __future__ import annotations
 
-from typing import Protocol
+import abc
 
-from app.models import CarbonInput, Entry, FootprintResult
+from app.models import ActivityLog, UserProfile
 
 
-class EntryRepository(Protocol):
-    """Stores and retrieves footprint entries scoped to an anonymous device id."""
+class Repository(abc.ABC):
+    @abc.abstractmethod
+    def get_profile(self, device_id: str) -> UserProfile:
+        pass  # pragma: no cover
 
-    def add(self, device_id: str, data: CarbonInput, result: FootprintResult) -> Entry:
-        """Persist a new entry and return it (with id and timestamp)."""
-        ...
+    @abc.abstractmethod
+    def save_profile(self, profile: UserProfile) -> None:
+        pass  # pragma: no cover
 
-    def list_for_device(self, device_id: str, limit: int = 50) -> list[Entry]:
-        """Return a device's entries, newest first."""
-        ...
+    @abc.abstractmethod
+    def add_activity(self, activity: ActivityLog) -> None:
+        pass  # pragma: no cover
+
+    @abc.abstractmethod
+    def list_activities(self, device_id: str, limit: int = 50) -> list[ActivityLog]:
+        pass  # pragma: no cover

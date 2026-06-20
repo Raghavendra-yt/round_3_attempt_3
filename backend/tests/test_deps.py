@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 from app import config, deps
-from app.repository.firestore_repo import FirestoreEntryRepository
-from app.repository.memory_repo import InMemoryEntryRepository
+from app.repository.firestore_repo import FirestoreRepository
+from app.repository.memory_repo import InMemoryRepository
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +21,7 @@ def _fresh_caches():
 def test_in_memory_repository_selected_when_firestore_disabled(monkeypatch):
     monkeypatch.setenv("USE_FIRESTORE", "false")
     repo = deps.get_repository()
-    assert isinstance(repo, InMemoryEntryRepository)
+    assert isinstance(repo, InMemoryRepository)
 
 
 def test_repository_is_cached_singleton(monkeypatch):
@@ -37,4 +37,4 @@ def test_firestore_repository_selected_when_enabled(monkeypatch):
     monkeypatch.setenv("USE_FIRESTORE", "true")
     monkeypatch.setattr("google.cloud.firestore.Client", _FakeClient)
     repo = deps.get_repository()
-    assert isinstance(repo, FirestoreEntryRepository)
+    assert isinstance(repo, FirestoreRepository)

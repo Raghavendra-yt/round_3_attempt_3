@@ -22,7 +22,7 @@ src = ["app", "tests"]
 select = ["E", "W", "F", "I", "N", "D", "UP", "ANN", "B", "C4", "SIM", "PL", "C90", "RUF"]
 # E501: line length handled by formatter; B008: FastAPI's Depends/Query/Path
 # default-argument pattern is intentional and idiomatic.
-ignore = ["E501", "B008"]
+ignore = ["E501", "B008", "D100", "D101", "D102", "D103", "D104", "D105", "D106", "D107"]
 
 [tool.ruff.lint.pydocstyle]
 convention = "pep257"

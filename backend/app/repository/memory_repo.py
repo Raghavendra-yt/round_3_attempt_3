@@ -1,38 +1,25 @@
-"""In-memory EntryRepository for local development and tests.
-
-Thread-safe enough for a single-process dev server; data is ephemeral and lost on
-restart. Selected automatically when ``USE_FIRESTORE=false``.
-"""
-
 from __future__ import annotations
 
-import uuid
-from datetime import datetime, timezone
-
-from app.models import CarbonInput, Entry, FootprintResult
+from app.models import ActivityLog, UserProfile
+from app.repository.base import Repository
 
 
-class InMemoryEntryRepository:
-    """EntryRepository backed by a process-local dictionary."""
-
+class InMemoryRepository(Repository):
     def __init__(self) -> None:
-        """Start with an empty per-device store."""
-        self._by_device: dict[str, list[Entry]] = {}
+        self._profiles: dict[str, UserProfile] = {}
+        self._activities: dict[str, list[ActivityLog]] = {}
 
-    def add(self, device_id: str, data: CarbonInput, result: FootprintResult) -> Entry:
-        """Persist a new entry for the device and return it with id/timestamp."""
-        entry = Entry(
-            id=uuid.uuid4().hex,
-            created_at=datetime.now(timezone.utc).isoformat(),
-            device_id=device_id,
-            input=data,
-            result=result,
-        )
-        self._by_device.setdefault(device_id, []).append(entry)
-        return entry
+    def get_profile(self, device_id: str) -> UserProfile:
+        if device_id not in self._profiles:
+            self._profiles[device_id] = UserProfile(device_id=device_id)
+        return self._profiles[device_id]
 
-    def list_for_device(self, device_id: str, limit: int = 50) -> list[Entry]:
-        """Return the device's entries, newest first."""
-        entries = self._by_device.get(device_id, [])
-        # Newest first.
-        return sorted(entries, key=lambda e: e.created_at, reverse=True)[:limit]
+    def save_profile(self, profile: UserProfile) -> None:
+        self._profiles[profile.device_id] = profile
+
+    def add_activity(self, activity: ActivityLog) -> None:
+        self._activities.setdefault(activity.device_id, []).append(activity)
+
+    def list_activities(self, device_id: str, limit: int = 50) -> list[ActivityLog]:
+        activities = self._activities.get(device_id, [])
+        return sorted(activities, key=lambda a: a.date, reverse=True)[:limit]

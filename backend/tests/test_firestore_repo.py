@@ -1,130 +1,178 @@
-"""Tests for the Firestore repository against an in-memory fake client.
-
-The fake mimics the small slice of the Firestore client API the repository
-uses (collection/document chaining, ``set``, ``order_by``/``limit``/``stream``)
-so the persistence logic is exercised without any network or credentials.
-"""
+"""Tests for the Firestore repository against an in-memory fake client."""
 
 from __future__ import annotations
 
+import uuid
+from datetime import datetime, timezone
+
 import pytest
-from app.carbon.calculator import calculate_footprint
-from app.models import CarbonInput
-from app.repository.firestore_repo import FirestoreEntryRepository
+from app.models import ActivityLog
+from app.repository.firestore_repo import FirestoreRepository
 
 
-class _FakeSnapshot:
-    def __init__(self, doc_id, data):
+class _FakeDocumentSnapshot:
+    def __init__(self, doc_id, data, exists=True):
         self.id = doc_id
         self._data = data
+        self.exists = exists
 
     def to_dict(self):
         return self._data
 
 
+class _FakeDocumentReference:
+    def __init__(self, store, path, doc_id):
+        self._store = store
+        self._path = path  # tuple of keys
+        self._id = doc_id
+
+    def get(self):
+        data = self._store.get((*self._path, self._id))
+        if data is None:
+            return _FakeDocumentSnapshot(self._id, None, exists=False)
+        return _FakeDocumentSnapshot(self._id, data, exists=True)
+
+    def set(self, data):
+        self._store[(*self._path, self._id)] = data
+
+    def collection(self, col_name):
+        return _FakeCollectionReference(self._store, (*self._path, self._id), col_name)
+
+
 class _FakeQuery:
     def __init__(self, items):
-        self._items = items  # list of (doc_id, data)
-
-    def limit(self, n):
-        return _FakeQuery(self._items[:n])
-
-    def stream(self):
-        return iter(_FakeSnapshot(doc_id, data) for doc_id, data in self._items)
-
-
-class _FakeEntryDocument:
-    def __init__(self, entries, entry_id):
-        self._entries = entries
-        self._entry_id = entry_id
-
-    def set(self, payload):
-        self._entries[self._entry_id] = payload
-
-
-class _FakeEntriesCollection:
-    def __init__(self, entries):
-        self._entries = entries  # dict of entry_id -> payload
-
-    def document(self, entry_id):
-        return _FakeEntryDocument(self._entries, entry_id)
+        self._items = items  # list of dicts
 
     def order_by(self, field, direction="ASCENDING"):
-        items = sorted(
-            self._entries.items(),
-            key=lambda kv: kv[1][field],
-            reverse=direction == "DESCENDING",
-        )
-        return _FakeQuery(items)
+        from google.cloud import firestore
+
+        reverse = direction == firestore.Query.DESCENDING
+        sorted_items = sorted(self._items, key=lambda x: x.get(field), reverse=reverse)
+        return _FakeQuery(sorted_items)
+
+    def limit(self, limit):
+        return _FakeQuery(self._items[:limit])
+
+    def stream(self):
+        return iter(_FakeDocumentSnapshot("", item, exists=True) for item in self._items)
 
 
-class _FakeDeviceDocument:
-    def __init__(self, store, device_id):
+class _FakeCollectionReference:
+    def __init__(self, store, parent_path, name):
         self._store = store
-        self._device_id = device_id
+        self._parent_path = parent_path
+        self._name = name
 
-    def collection(self, _name):
-        return _FakeEntriesCollection(self._store.setdefault(self._device_id, {}))
+    def document(self, doc_id):
+        return _FakeDocumentReference(self._store, (*self._parent_path, self._name), doc_id)
 
-
-class _FakeDevicesCollection:
-    def __init__(self, store):
-        self._store = store
-
-    def document(self, device_id):
-        return _FakeDeviceDocument(self._store, device_id)
+    def order_by(self, field, direction="ASCENDING"):
+        prefix = (*self._parent_path, self._name)
+        items = []
+        for key, val in self._store.items():
+            if len(key) == len(prefix) + 1 and key[: len(prefix)] == prefix:
+                items.append(val)
+        return _FakeQuery(items).order_by(field, direction)
 
 
 class _FakeFirestoreClient:
     def __init__(self, project=None):
         self.project = project
-        self._store = {}  # device_id -> {entry_id -> payload}
+        self._store = {}  # tuple path -> dict
 
-    def collection(self, _name):
-        return _FakeDevicesCollection(self._store)
+    def collection(self, name):
+        return _FakeCollectionReference(self._store, (), name)
 
 
 @pytest.fixture
 def repo(monkeypatch):
     monkeypatch.setattr("google.cloud.firestore.Client", _FakeFirestoreClient)
-    return FirestoreEntryRepository(project_id="test-project")
+    return FirestoreRepository(project_id="test-project")
 
 
-def _add(repo, device_id):
-    data = CarbonInput()
-    return repo.add(device_id, data, calculate_footprint(data))
-
-
-def test_add_assigns_id_and_utc_timestamp(repo):
-    entry = _add(repo, "device-fire-0001")
-    assert entry.id
-    assert entry.created_at.endswith("+00:00")
-    assert entry.device_id == "device-fire-0001"
-
-
-def test_roundtrip_preserves_input_and_result(repo):
-    created = _add(repo, "device-fire-0002")
-    [listed] = repo.list_for_device("device-fire-0002")
-    assert listed.id == created.id
-    assert listed.input == created.input
-    assert listed.result == created.result
-
-
-def test_listing_is_scoped_to_device_and_newest_first(repo):
-    first = _add(repo, "device-fire-0003")
-    second = _add(repo, "device-fire-0003")
-    _add(repo, "device-fire-other")
-
-    entries = repo.list_for_device("device-fire-0003")
-    assert [e.id for e in entries] == sorted(
-        [first.id, second.id],
-        key=lambda i: first.created_at if i == first.id else second.created_at,
-        reverse=True,
+def _make_activity(device_id: str, act_id: str | None = None) -> ActivityLog:
+    return ActivityLog(
+        id=act_id or uuid.uuid4().hex,
+        date=datetime.now(timezone.utc).isoformat(),
+        device_id=device_id,
+        category="transport",
+        activity="Carpooling",
+        impact=-5.2,
     )
-    assert all(e.device_id == "device-fire-0003" for e in entries)
 
 
-def test_listing_respects_limit(repo):
-    for _ in range(4):
-        _add(repo, "device-fire-0004")
-    assert len(repo.list_for_device("device-fire-0004", limit=2)) == 2
+def test_get_profile_returns_default_and_saves_when_not_exist(repo):
+    profile = repo.get_profile("device-fire-new")
+    assert profile.device_id == "device-fire-new"
+    # Ensure it saved it to db too
+    retrieved = repo.get_profile("device-fire-new")
+    assert retrieved.device_id == "device-fire-new"
+
+
+def test_save_and_get_profile(repo):
+    profile = repo.get_profile("device-fire-1")
+    profile.xp = 250
+    profile.level = 3
+    repo.save_profile(profile)
+
+    updated = repo.get_profile("device-fire-1")
+    assert updated.xp == 250
+    assert updated.level == 3
+
+
+def test_add_and_list_activities(repo):
+    device = "device-fire-2"
+    act1 = _make_activity(device, "act-1")
+    act2 = _make_activity(device, "act-2")
+    act_other = _make_activity("device-other", "act-other")
+
+    repo.add_activity(act1)
+    repo.add_activity(act2)
+    repo.add_activity(act_other)
+
+    acts = repo.list_activities(device)
+    assert len(acts) == 2
+    assert {a.id for a in acts} == {"act-1", "act-2"}
+
+
+def test_list_activities_respects_limit(repo):
+    device = "device-fire-limit"
+    for i in range(5):
+        repo.add_activity(_make_activity(device, f"act-{i}"))
+
+    assert len(repo.list_activities(device, limit=3)) == 3
+
+
+def test_list_activities_returns_newest_first(repo):
+    device = "device-fire-time"
+    act1 = ActivityLog(
+        id="1",
+        date="2026-01-01T00:00:01Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
+    act2 = ActivityLog(
+        id="2",
+        date="2026-01-01T00:00:02Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
+    act3 = ActivityLog(
+        id="3",
+        date="2026-01-01T00:00:03Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
+
+    repo.add_activity(act1)
+    repo.add_activity(act2)
+    repo.add_activity(act3)
+
+    listed = repo.list_activities(device)
+    assert [e.id for e in listed] == ["3", "2", "1"]

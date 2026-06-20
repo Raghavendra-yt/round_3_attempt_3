@@ -1,56 +1,113 @@
-"""Tests for the in-memory entry repository."""
+"""Tests for the in-memory repository."""
 
 from __future__ import annotations
 
-from app.carbon.calculator import calculate_footprint
-from app.models import CarbonInput
-from app.repository.memory_repo import InMemoryEntryRepository
+import uuid
+from datetime import datetime, timezone
+
+from app.models import ActivityLog
+from app.repository.memory_repo import InMemoryRepository
 
 
-def _make(repo, device_id):
-    data = CarbonInput()
-    return repo.add(device_id, data, calculate_footprint(data))
+def _make_activity(device_id: str, offset_seconds: int = 0) -> ActivityLog:
+    return ActivityLog(
+        id=uuid.uuid4().hex,
+        date=datetime.now(timezone.utc).isoformat(),
+        device_id=device_id,
+        category="transport",
+        activity="Carpooling",
+        impact=-5.2,
+    )
 
 
-def test_add_returns_entry_with_id_and_timestamp():
-    repo = InMemoryEntryRepository()
-    entry = _make(repo, "device-abc123")
-    assert entry.id
-    assert entry.created_at
-    assert entry.device_id == "device-abc123"
+def test_get_profile_returns_default_for_new_device():
+    repo = InMemoryRepository()
+    profile = repo.get_profile("device-123")
+    assert profile.device_id == "device-123"
+    assert profile.total_emissions == 8500.0
+    assert profile.xp == 0
+    assert profile.level == 1
+    assert profile.streak == 1
+    assert profile.challenges == {}
 
 
-def test_list_is_scoped_to_device():
-    repo = InMemoryEntryRepository()
-    _make(repo, "device-aaaa1111")
-    _make(repo, "device-bbbb2222")
-    assert len(repo.list_for_device("device-aaaa1111")) == 1
-    assert len(repo.list_for_device("device-bbbb2222")) == 1
-    assert repo.list_for_device("device-unknown99") == []
+def test_save_and_get_profile():
+    repo = InMemoryRepository()
+    profile = repo.get_profile("device-123")
+    profile.xp = 150
+    profile.level = 2
+    repo.save_profile(profile)
+
+    updated = repo.get_profile("device-123")
+    assert updated.xp == 150
+    assert updated.level == 2
 
 
-def test_list_respects_limit():
-    repo = InMemoryEntryRepository()
+def test_add_and_list_activities():
+    repo = InMemoryRepository()
+    device1 = "device-1"
+    device2 = "device-2"
+
+    act1 = _make_activity(device1)
+    act2 = _make_activity(device1)
+    act3 = _make_activity(device2)
+
+    repo.add_activity(act1)
+    repo.add_activity(act2)
+    repo.add_activity(act3)
+
+    # Scoped to device
+    acts_dev1 = repo.list_activities(device1)
+    assert len(acts_dev1) == 2
+    assert act1 in acts_dev1
+    assert act2 in acts_dev1
+
+    acts_dev2 = repo.list_activities(device2)
+    assert len(acts_dev2) == 1
+    assert act3 in acts_dev2
+
+
+def test_list_activities_respects_limit():
+    repo = InMemoryRepository()
+    device = "device-limit"
     for _ in range(5):
-        _make(repo, "device-cccc3333")
-    assert len(repo.list_for_device("device-cccc3333", limit=3)) == 3
+        repo.add_activity(_make_activity(device))
+
+    assert len(repo.list_activities(device, limit=3)) == 3
 
 
-def test_list_returns_newest_first(monkeypatch):
-    from datetime import datetime
+def test_list_activities_returns_newest_first():
+    repo = InMemoryRepository()
+    device = "device-time"
 
-    ticks = iter(range(1, 10))
+    act1 = ActivityLog(
+        id="1",
+        date="2026-01-01T00:00:01Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
+    act2 = ActivityLog(
+        id="2",
+        date="2026-01-01T00:00:02Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
+    act3 = ActivityLog(
+        id="3",
+        date="2026-01-01T00:00:03Z",
+        device_id=device,
+        category="transport",
+        activity="Walk",
+        impact=-1.0,
+    )
 
-    class _TickingDatetime:
-        @staticmethod
-        def now(tz=None):
-            return datetime(2026, 1, 1, 0, 0, next(ticks), tzinfo=tz)
+    repo.add_activity(act1)
+    repo.add_activity(act2)
+    repo.add_activity(act3)
 
-    monkeypatch.setattr("app.repository.memory_repo.datetime", _TickingDatetime)
-    repo = InMemoryEntryRepository()
-    first = _make(repo, "device-dddd4444")
-    second = _make(repo, "device-dddd4444")
-    third = _make(repo, "device-dddd4444")
-
-    listed = repo.list_for_device("device-dddd4444")
-    assert [e.id for e in listed] == [third.id, second.id, first.id]
+    listed = repo.list_activities(device)
+    assert [e.id for e in listed] == ["3", "2", "1"]

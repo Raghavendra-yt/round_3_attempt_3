@@ -17,7 +17,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app import __version__
 from app.config import get_settings
-from app.routes import calculate, entries, health
+from app.routes import calculate, dashboard, health
 
 # Directory holding the built frontend (populated by the Docker build).
 _STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -64,7 +64,7 @@ def create_app() -> FastAPI:
     # API routes.
     app.include_router(health.router)
     app.include_router(calculate.router)
-    app.include_router(entries.router)
+    app.include_router(dashboard.router)
 
     _mount_spa(app)
     return app

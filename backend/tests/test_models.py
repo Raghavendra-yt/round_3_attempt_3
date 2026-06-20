@@ -5,11 +5,13 @@ from __future__ import annotations
 import pytest
 from app.carbon.calculator import calculate_footprint
 from app.models import (
+    ActivityLog,
     CarbonInput,
     ConsumptionInput,
     EntryCreate,
     HomeInput,
     TransportInput,
+    UserProfile,
 )
 from pydantic import ValidationError
 
@@ -51,3 +53,31 @@ def test_entry_create_accepts_well_formed_device_id():
     result = calculate_footprint(data)
     entry = EntryCreate(device_id="dev-abc123XYZ_-", input=data, result=result)
     assert entry.device_id == "dev-abc123XYZ_-"
+
+
+def test_user_profile_rejects_malformed_device_ids():
+    for bad_id in ["short", "has spaces", "bad/slash", "x" * 129]:
+        with pytest.raises(ValidationError):
+            UserProfile(device_id=bad_id)
+
+
+def test_user_profile_validation():
+    p = UserProfile(device_id="dev-abc123XYZ_-", total_emissions=1000.0, xp=10, level=2, streak=5)
+    assert p.device_id == "dev-abc123XYZ_-"
+    assert p.total_emissions == 1000.0
+    assert p.xp == 10
+    assert p.level == 2
+    assert p.streak == 5
+
+
+def test_activity_log_rejects_malformed_device_ids():
+    for bad_id in ["short", "has spaces", "bad/slash", "x" * 129]:
+        with pytest.raises(ValidationError):
+            ActivityLog(
+                id="act-1",
+                date="2026-01-01",
+                device_id=bad_id,
+                category="transport",
+                activity="walk",
+                impact=0.0,
+            )
