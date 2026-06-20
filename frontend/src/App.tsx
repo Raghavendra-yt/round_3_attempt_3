@@ -1,3 +1,6 @@
+/* eslint-disable jsx-a11y/click-events-have-key-events */
+/* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
+/* eslint-disable jsx-a11y/no-static-element-interactions */
 import { useState, useEffect } from "react";
 
 import { fetchProfile, fetchActivities, logActivity } from "./lib/api";
@@ -41,8 +44,10 @@ export default function App() {
   });
 
   // Activity Log page specific states
-  const [activeEntryTab, setActiveEntryTab] = useState<"transport" | "utilities" | "food">("transport");
-  
+  const [activeEntryTab, setActiveEntryTab] = useState<"transport" | "utilities" | "food">(
+    "transport",
+  );
+
   // Form fields
   const [vehicleType, setVehicleType] = useState<string>("Petrol Car");
   const [distance, setDistance] = useState<string>("0.0");
@@ -61,7 +66,13 @@ export default function App() {
 
   // Streak days state (Mon-Sat checked, Sun unchecked)
   const [checkedDays, setCheckedDays] = useState<boolean[]>([
-    true, true, true, true, true, true, false,
+    true,
+    true,
+    true,
+    true,
+    true,
+    true,
+    false,
   ]);
 
   const streakCount = profile ? profile.streak : 0;
@@ -122,7 +133,6 @@ export default function App() {
     },
   ]);
 
-
   // Function to show toast
   const triggerToast = (message: string) => {
     setToastMessage(message);
@@ -136,9 +146,9 @@ export default function App() {
     const updated = [...checkedDays];
     updated[index] = !updated[index];
     setCheckedDays(updated);
-    
-    setProfile(prev => {
-      if(!prev) return prev;
+
+    setProfile((prev) => {
+      if (!prev) return prev;
       return { ...prev, streak: updated.filter(Boolean).length };
     });
 
@@ -174,16 +184,25 @@ export default function App() {
 
           if (id === "cold-water") {
             nextStatus = currentStatus === "idle" ? "started" : "completed";
-            actionLabel = nextStatus === "started" ? "Started Cold Water Wash Challenge!" : "Completed Cold Water Wash! +150 XP";
+            actionLabel =
+              nextStatus === "started"
+                ? "Started Cold Water Wash Challenge!"
+                : "Completed Cold Water Wash! +150 XP";
           } else if (id === "car-free") {
             nextStatus = currentStatus === "idle" ? "accepted" : "completed";
-            actionLabel = nextStatus === "accepted" ? "Accepted Car-Free Tuesday!" : "Completed Car-Free Tuesday! +200 XP";
+            actionLabel =
+              nextStatus === "accepted"
+                ? "Accepted Car-Free Tuesday!"
+                : "Completed Car-Free Tuesday! +200 XP";
           } else if (id === "led-bulbs") {
             nextStatus = "completed";
             actionLabel = "Completed Switch to LED Bulbs! +250 XP";
           } else if (id === "plant-based") {
             nextStatus = currentStatus === "idle" ? "joined" : "completed";
-            actionLabel = nextStatus === "joined" ? "Joined Plant-Based Weekend!" : "Completed Plant-Based Weekend! +180 XP";
+            actionLabel =
+              nextStatus === "joined"
+                ? "Joined Plant-Based Weekend!"
+                : "Completed Plant-Based Weekend! +180 XP";
           }
 
           if (nextStatus === "completed") {
@@ -196,14 +215,14 @@ export default function App() {
           return { ...c, status: nextStatus };
         }
         return c;
-      })
+      }),
     );
   };
 
   // Dashboard Page Quick Log interaction handler
   const handleQuickLog = async (activityName: string, co2SavedKg: number) => {
     const savedTons = co2SavedKg / 1000;
-    
+
     // Log to backend
     const act = await logActivity({
       category: "transport", // defaults
@@ -215,21 +234,28 @@ export default function App() {
 
     setProfile((prev) => {
       if (!prev) return prev;
-      const newEmissions = Math.max(0.1, Number((prev.total_emissions / 1000 - savedTons).toFixed(4))) * 1000;
+      const newEmissions =
+        Math.max(0.1, Number((prev.total_emissions / 1000 - savedTons).toFixed(4))) * 1000;
       return { ...prev, total_emissions: newEmissions };
     });
 
     addXp(40);
 
     setBreakdownPct((prev) => {
-      if (activityName.toLowerCase().includes("walk") || activityName.toLowerCase().includes("transit")) {
+      if (
+        activityName.toLowerCase().includes("walk") ||
+        activityName.toLowerCase().includes("transit")
+      ) {
         return {
           ...prev,
           transport: Math.max(10, prev.transport - 2),
           shopping: Math.min(30, prev.shopping + 1),
           food: Math.min(30, prev.food + 1),
         };
-      } else if (activityName.toLowerCase().includes("vegan") || activityName.toLowerCase().includes("plant")) {
+      } else if (
+        activityName.toLowerCase().includes("vegan") ||
+        activityName.toLowerCase().includes("plant")
+      ) {
         return {
           ...prev,
           food: Math.max(5, prev.food - 3),
@@ -252,7 +278,7 @@ export default function App() {
   // Activity Log Page submission handler
   const handleSaveEntry = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     let activityText = "";
     let calculatedImpact = 0;
 
@@ -290,7 +316,7 @@ export default function App() {
     });
 
     setLoggedActivities((prev) => [newLog, ...prev]);
-    
+
     setProfile((prev) => {
       if (!prev) return prev;
       return { ...prev, total_emissions: prev.total_emissions + calculatedImpact };
@@ -404,9 +430,7 @@ export default function App() {
                 <div className="emissions-card-bg-overlay"></div>
                 <div className="emissions-content">
                   <h3 className="emissions-title">Total Emissions</h3>
-                  <div className="emissions-value">
-                    {totalEmissions.toFixed(1)} Tons CO2e
-                  </div>
+                  <div className="emissions-value">{totalEmissions.toFixed(1)} Tons CO2e</div>
                   <p className="emissions-subtext">
                     You are <strong>40% below</strong> the regional average of 2.0 Tons.
                   </p>
@@ -558,7 +582,8 @@ export default function App() {
               >
                 <div className="blur-overlay"></div>
                 <div className="blur-card-text">
-                  Lush moss and forest systems absorb up to 25% more carbon dioxide than traditional structures.
+                  Lush moss and forest systems absorb up to 25% more carbon dioxide than traditional
+                  structures.
                 </div>
               </div>
 
@@ -571,7 +596,15 @@ export default function App() {
                   }}
                 >
                   <div className="blur-overlay" style={{ opacity: 0.15 }}></div>
-                  <div className="streak-title-container" style={{ position: "relative", zIndex: 2, justifyContent: "space-around", width: "100%" }}>
+                  <div
+                    className="streak-title-container"
+                    style={{
+                      position: "relative",
+                      zIndex: 2,
+                      justifyContent: "space-around",
+                      width: "100%",
+                    }}
+                  >
                     <span className="trend-badge">3.0</span>
                     <span className="trend-badge negative">-1.5</span>
                     <span className="trend-badge">4.5</span>
@@ -648,10 +681,7 @@ export default function App() {
 
             <h2 className="quick-log-section-title">Quick Log</h2>
             <div className="quick-log-grid">
-              <div
-                className="quick-log-pill"
-                onClick={() => handleQuickLog("Logged a walk", 0.9)}
-              >
+              <div className="quick-log-pill" onClick={() => handleQuickLog("Logged a walk", 0.9)}>
                 <div className="pill-info">
                   <span className="pill-title">Logged a walk</span>
                   <span className="pill-co2">-0.9 kg CO2e</span>
@@ -659,10 +689,7 @@ export default function App() {
                 <div className="pill-plus">+</div>
               </div>
 
-              <div
-                className="quick-log-pill"
-                onClick={() => handleQuickLog("Ate vegan meal", 3.7)}
-              >
+              <div className="quick-log-pill" onClick={() => handleQuickLog("Ate vegan meal", 3.7)}>
                 <div className="pill-info">
                   <span className="pill-title">Ate vegan</span>
                   <span className="pill-co2">-3.7 kg CO2e</span>
@@ -670,10 +697,7 @@ export default function App() {
                 <div className="pill-plus">+</div>
               </div>
 
-              <div
-                className="quick-log-pill"
-                onClick={() => handleQuickLog("Recycled waste", 0.6)}
-              >
+              <div className="quick-log-pill" onClick={() => handleQuickLog("Recycled waste", 0.6)}>
                 <div className="pill-info">
                   <span className="pill-title">Recycled</span>
                   <span className="pill-co2">-0.6 kg CO2e</span>
@@ -708,8 +732,10 @@ export default function App() {
             <div className="activity-grid">
               {/* New Entry Form Card */}
               <div className="glass-card">
-                <h3 className="streak-card-title" style={{ marginBottom: "1.2rem" }}>New Entry</h3>
-                
+                <h3 className="streak-card-title" style={{ marginBottom: "1.2rem" }}>
+                  New Entry
+                </h3>
+
                 {/* Form Subtabs: Transport, Utilities, Food */}
                 <div className="form-tabs">
                   <button
@@ -872,7 +898,14 @@ export default function App() {
               <div className="glass-card" style={{ paddingBottom: "1.1rem" }}>
                 <div className="logs-table-header">
                   <h3 className="streak-card-title">Recent Logs</h3>
-                  <a href="#view-all" className="view-all-link" onClick={(e) => { e.preventDefault(); triggerToast("Recent logs view expanded."); }}>
+                  <a
+                    href="#view-all"
+                    className="view-all-link"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      triggerToast("Recent logs view expanded.");
+                    }}
+                  >
                     View All &rarr;
                   </a>
                 </div>
@@ -944,10 +977,10 @@ export default function App() {
                                 xmlns="http://www.w3.org/2000/svg"
                                 viewBox="0 0 24 24"
                                 fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
                               >
                                 <path d="M2 22C2 22 8 18 12 14C15 11 18 9 22 2C22 2 17 5 14 8C10 12 6 18 2 22Z" />
                               </svg>
@@ -1011,7 +1044,9 @@ export default function App() {
                     </svg>
                     <h3 className="streak-card-title">Current Streak</h3>
                   </div>
-                  <p className="streak-card-sub">Keep logging activities to maintain your momentum.</p>
+                  <p className="streak-card-sub">
+                    Keep logging activities to maintain your momentum.
+                  </p>
                 </div>
 
                 <div className="streak-content-wrapper">
@@ -1092,7 +1127,9 @@ export default function App() {
                   <div className="progress-stats">
                     <span className="xp-current">{xp.toLocaleString()} XP</span>
                     <span className="xp-next">
-                      {level === 4 ? `${nextLevelXp.toLocaleString()} XP for Lvl 5` : "Max Level reached"}
+                      {level === 4
+                        ? `${nextLevelXp.toLocaleString()} XP for Lvl 5`
+                        : "Max Level reached"}
                     </span>
                   </div>
                   <div className="progress-track">
@@ -1102,9 +1139,7 @@ export default function App() {
                     ></div>
                   </div>
                   {level === 4 && (
-                    <div className="progress-footer">
-                      {xpToNextLevel} XP to Next Rank
-                    </div>
+                    <div className="progress-footer">{xpToNextLevel} XP to Next Rank</div>
                   )}
                 </div>
               </div>
@@ -1130,12 +1165,7 @@ export default function App() {
                       {challenge.avatars ? (
                         <div className="avatar-group">
                           {challenge.avatars.map((av, index) => (
-                            <img
-                              key={index}
-                              className="avatar"
-                              src={av}
-                              alt="User avatar"
-                            />
+                            <img key={index} className="avatar" src={av} alt="User avatar" />
                           ))}
                           <div className="avatar more-users">+6</div>
                         </div>
@@ -1153,8 +1183,8 @@ export default function App() {
                           challenge.status === "completed"
                             ? "completed"
                             : challenge.status !== "idle"
-                            ? "glow-button"
-                            : ""
+                              ? "glow-button"
+                              : ""
                         }`}
                         onClick={() =>
                           challenge.status !== "completed" &&
@@ -1164,16 +1194,16 @@ export default function App() {
                         {challenge.status === "completed"
                           ? "Completed"
                           : challenge.status === "started"
-                          ? "In Progress"
-                          : challenge.status === "accepted"
-                          ? "Accepted"
-                          : challenge.status === "joined"
-                          ? "Joined"
-                          : challenge.id === "car-free"
-                          ? "Accept Challenge"
-                          : challenge.id === "plant-based"
-                          ? "Join Them"
-                          : "Start Challenge"}
+                            ? "In Progress"
+                            : challenge.status === "accepted"
+                              ? "Accepted"
+                              : challenge.status === "joined"
+                                ? "Joined"
+                                : challenge.id === "car-free"
+                                  ? "Accept Challenge"
+                                  : challenge.id === "plant-based"
+                                    ? "Join Them"
+                                    : "Start Challenge"}
                       </button>
                     </div>
                   </div>

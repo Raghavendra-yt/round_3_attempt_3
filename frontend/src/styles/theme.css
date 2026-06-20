@@ -9,22 +9,22 @@
   --surface-hover: rgba(30, 46, 34, 0.7);
   --border: rgba(255, 255, 255, 0.06);
   --border-active: rgba(186, 151, 98, 0.3);
-  
+
   --text-main: #f1f5f3;
   --text-muted: #8fa89b;
   --text-gold: #e2c08d;
-  
+
   --gold: #ba9762;
   --gold-light: #e2c08d;
   --gold-glow: rgba(186, 151, 98, 0.35);
   --gold-glow-intense: rgba(226, 192, 141, 0.6);
-  
+
   --green-glow: rgba(46, 117, 89, 0.25);
-  
+
   --radius: 20px;
   --radius-sm: 10px;
   --radius-lg: 28px;
-  
+
   --glass-blur: blur(20px);
   --shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.5);
   --transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
@@ -37,7 +37,11 @@
 }
 
 body {
-  font-family: 'Outfit', system-ui, -apple-system, sans-serif;
+  font-family:
+    "Outfit",
+    system-ui,
+    -apple-system,
+    sans-serif;
   background: var(--bg-gradient);
   background-attachment: fixed;
   color: var(--text-main);
@@ -93,7 +97,7 @@ body {
 }
 
 .logo-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 1.8rem;
   font-weight: 700;
   color: var(--text-main);
@@ -248,7 +252,7 @@ body {
 }
 
 .dashboard-header h1 {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 3.4rem;
   font-weight: 500;
   color: var(--text-main);
@@ -297,7 +301,7 @@ body {
 
 /* Ambient glow effects behind cards */
 .glass-card::before {
-  content: '';
+  content: "";
   position: absolute;
   top: -50%;
   left: -50%;
@@ -399,7 +403,7 @@ body {
 }
 
 .day-circle.unchecked::after {
-  content: '';
+  content: "";
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -502,7 +506,7 @@ body {
 }
 
 .rank-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 2rem;
   font-weight: 500;
   color: var(--text-main);
@@ -556,7 +560,7 @@ body {
 
 /* Glowing tip on the progress bar */
 .progress-bar::after {
-  content: '';
+  content: "";
   position: absolute;
   right: -3px;
   top: -3px;
@@ -564,7 +568,9 @@ body {
   height: 12px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 0 12px #fff, 0 0 20px var(--gold-light);
+  box-shadow:
+    0 0 12px #fff,
+    0 0 20px var(--gold-light);
 }
 
 .progress-footer {
@@ -617,7 +623,7 @@ body {
 
 /* Smooth dark overlay inside the image */
 .challenge-card-img-wrapper::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: 0;
   left: 0;
@@ -636,7 +642,7 @@ body {
 }
 
 .challenge-card-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 1.8rem;
   font-weight: 500;
   color: var(--text-main);
@@ -815,7 +821,7 @@ body {
 }
 
 .emissions-value {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 3.8rem;
   font-weight: 600;
   color: var(--text-main);
@@ -862,7 +868,12 @@ body {
 /* Organic Liquid Drop Blobs */
 .organic-blob {
   width: 28px;
-  background: linear-gradient(to top, rgba(46, 117, 89, 0.2) 0%, rgba(98, 186, 131, 0.6) 80%, rgba(142, 222, 172, 0.9) 100%);
+  background: linear-gradient(
+    to top,
+    rgba(46, 117, 89, 0.2) 0%,
+    rgba(98, 186, 131, 0.6) 80%,
+    rgba(142, 222, 172, 0.9) 100%
+  );
   box-shadow: 0 0 15px rgba(98, 186, 131, 0.35);
   border-radius: 40% 60% 40% 60% / 60% 40% 60% 40%;
   animation: blob-wobble 8s ease-in-out infinite alternate;
@@ -872,7 +883,12 @@ body {
 .trend-col:nth-child(even) .organic-blob {
   border-radius: 60% 40% 60% 40% / 40% 60% 40% 60%;
   animation-duration: 6s;
-  background: linear-gradient(to top, rgba(186, 151, 98, 0.15) 0%, rgba(226, 192, 141, 0.5) 80%, rgba(235, 208, 168, 0.8) 100%);
+  background: linear-gradient(
+    to top,
+    rgba(186, 151, 98, 0.15) 0%,
+    rgba(226, 192, 141, 0.5) 80%,
+    rgba(235, 208, 168, 0.8) 100%
+  );
   box-shadow: 0 0 15px rgba(226, 192, 141, 0.3);
 }
 
@@ -1049,7 +1065,7 @@ body {
 .blur-card-text {
   position: relative;
   z-index: 2;
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 1.8rem;
   color: var(--text-main);
   text-align: center;
@@ -1060,7 +1076,7 @@ body {
 
 /* Quick Log Section */
 .quick-log-section-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 2.2rem;
   font-weight: 500;
   color: var(--text-main);
@@ -1219,7 +1235,8 @@ body {
   letter-spacing: 0.02em;
 }
 
-.form-select, .form-input {
+.form-select,
+.form-input {
   background: rgba(0, 0, 0, 0.25);
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -1231,11 +1248,13 @@ body {
   width: 100%;
 }
 
-.form-select:hover, .form-input:hover {
+.form-select:hover,
+.form-input:hover {
   border-color: rgba(255, 255, 255, 0.15);
 }
 
-.form-select:focus, .form-input:focus {
+.form-select:focus,
+.form-input:focus {
   outline: none;
   border-color: var(--gold-light);
   box-shadow: 0 0 10px rgba(186, 151, 98, 0.25);
@@ -1498,7 +1517,7 @@ body {
 }
 
 .impact-banner-title {
-  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-family: "Cormorant Garamond", Georgia, serif;
   font-size: 2.8rem;
   font-weight: 500;
   color: var(--text-main);
