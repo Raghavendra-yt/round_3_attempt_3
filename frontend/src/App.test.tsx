@@ -9,6 +9,24 @@ vi.mock("./lib/api", () => ({
   fetchProfile: vi.fn(),
   fetchActivities: vi.fn(),
   logActivity: vi.fn(),
+  calculateFootprint: vi.fn().mockResolvedValue({
+    breakdown_kg: { transport: 400, home: 300, diet: 200, consumption: 100 },
+    total_annual_kg: 1000,
+    total_annual_tonnes: 1.0,
+    comparison: {
+      global_average_annual_kg: 4800,
+      sustainable_target_annual_kg: 2000,
+      ratio_to_global_average: 0.208,
+      ratio_to_sustainable_target: 0.5,
+    },
+  }),
+  fetchInsights: vi.fn().mockResolvedValue({
+    summary: "Mocked AI Summary recommendations",
+    recommendations: [
+      { category: "transport", action: "Drive less", estimated_annual_savings_kg: 100 }
+    ],
+    source: "mock",
+  }),
 }));
 
 const mockProfile: UserProfile = {

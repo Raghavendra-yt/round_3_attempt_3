@@ -1,10 +1,14 @@
-/* eslint-disable jsx-a11y/click-events-have-key-events */
-/* eslint-disable jsx-a11y/no-noninteractive-element-interactions */
-/* eslint-disable jsx-a11y/no-static-element-interactions */
 import { useState, useEffect } from "react";
 
-import { fetchProfile, fetchActivities, logActivity } from "./lib/api";
-import type { ActivityLog, UserProfile } from "./lib/types";
+import {
+  fetchProfile,
+  fetchActivities,
+  logActivity,
+  calculateFootprint,
+  fetchInsights,
+} from "./lib/api";
+import type { ActivityLog, UserProfile, FootprintResult, InsightsResponse, CarbonInput } from "./lib/types";
+import { getDeviceId } from "./lib/deviceId";
 
 interface Challenge {
   id: string;
@@ -24,6 +28,67 @@ export default function App() {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loggedActivities, setLoggedActivities] = useState<ActivityLog[]>([]);
 
+  // Live calculations and insights states
+  const [calculation, setCalculation] = useState<FootprintResult | null>(null);
+  const [insights, setInsights] = useState<InsightsResponse | null>(null);
+  const [loadingInsights, setLoadingInsights] = useState(false);
+
+  const compileCarbonInput = (): CarbonInput => {
+    let car_km = 0;
+    let car_fuel: "petrol" | "diesel" | "hybrid" | "electric" = "petrol";
+    let transit_km = 0;
+    let electricity = 0;
+    let gas = 0;
+    let diet: "heavy_meat" | "medium_meat" | "low_meat" | "pescatarian" | "vegetarian" | "vegan" = "medium_meat";
+
+    loggedActivities.forEach((act) => {
+      if (act.category === "transport") {
+        if (act.activity.includes("Car") || act.activity.includes("Vehicle")) {
+          const match = act.activity.match(/([\d.]+)\s*km/);
+          const km = match ? parseFloat(match[1]) : 0;
+          car_km += km;
+          if (act.activity.includes("Electric")) car_fuel = "electric";
+          else if (act.activity.includes("Diesel")) car_fuel = "diesel";
+          else if (act.activity.includes("Hybrid")) car_fuel = "hybrid";
+        } else if (act.activity.toLowerCase().includes("transit")) {
+          const match = act.activity.match(/([\d.]+)\s*km/);
+          const km = match ? parseFloat(match[1]) : 0;
+          transit_km += km;
+        }
+      } else if (act.category === "utilities") {
+        const match = act.activity.match(/([\d.]+)/);
+        const val = match ? parseFloat(match[1]) : 0;
+        if (act.activity.includes("Electricity")) electricity += val;
+        else if (act.activity.includes("Gas")) gas += val;
+      } else if (act.category === "food") {
+        if (act.activity.toLowerCase().includes("vegan")) diet = "vegan";
+        else if (act.activity.toLowerCase().includes("vegetarian")) diet = "vegetarian";
+        else if (act.activity.toLowerCase().includes("heavy meat")) diet = "heavy_meat";
+        else if (act.activity.toLowerCase().includes("low meat")) diet = "low_meat";
+      }
+    });
+
+    return {
+      transport: {
+        car_km_per_week: car_km || 150,
+        car_fuel,
+        public_transit_km_per_week: transit_km || 40,
+        short_haul_flights_per_year: 2,
+        long_haul_flights_per_year: 1,
+      },
+      home: {
+        electricity_kwh_per_month: electricity || 250,
+        natural_gas_kwh_per_month: gas || 100,
+        household_size: 2,
+      },
+      diet,
+      consumption: {
+        goods_spend_usd_per_month: 200,
+        waste_kg_per_week: 5,
+      },
+    };
+  };
+
   useEffect(() => {
     async function loadData() {
       const p = await fetchProfile();
@@ -34,8 +99,50 @@ export default function App() {
     loadData();
   }, []);
 
+  // Recalculate carbon footprint breakdown on backend
+  useEffect(() => {
+    async function updateCalculations() {
+      const input = compileCarbonInput();
+      try {
+        const res = await calculateFootprint(input);
+        setCalculation(res);
+        if (res.breakdown_kg) {
+          const total = res.total_annual_kg || 1;
+          setBreakdownPct({
+            transport: Math.round((res.breakdown_kg.transport / total) * 100) || 40,
+            homeEnergy: Math.round((res.breakdown_kg.home / total) * 100) || 30,
+            food: Math.round((res.breakdown_kg.diet / total) * 100) || 20,
+            shopping: Math.round((res.breakdown_kg.consumption / total) * 100) || 10,
+          });
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    updateCalculations();
+  }, [loggedActivities, profile]);
+
+  // Fetch AI insights from Vertex AI / Gemini when activeTab is targets
+  useEffect(() => {
+    if (activeTab === "targets") {
+      async function loadInsights() {
+        setLoadingInsights(true);
+        try {
+          const input = compileCarbonInput();
+          const res = await fetchInsights(input);
+          setInsights(res);
+        } catch (e) {
+          console.error(e);
+        } finally {
+          setLoadingInsights(false);
+        }
+      }
+      loadInsights();
+    }
+  }, [activeTab]);
+
   // Dashboard page specific states
-  const totalEmissions = profile ? profile.total_emissions / 1000 : 1.2; // Convert kg to tons
+  const totalEmissions = calculation ? calculation.total_annual_tonnes : (profile ? profile.total_emissions / 1000 : 1.2); // Convert kg to tons
   const [breakdownPct, setBreakdownPct] = useState({
     transport: 40,
     homeEnergy: 30,
@@ -350,62 +457,71 @@ export default function App() {
         </div>
 
         <ul className="nav-menu">
-          <li
-            className={`nav-item ${activeTab === "dashboard" ? "active" : ""}`}
-            onClick={() => setActiveTab("dashboard")}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <li>
+            <button
+              type="button"
+              className={`nav-item ${activeTab === "dashboard" ? "active" : ""}`}
+              onClick={() => setActiveTab("dashboard")}
             >
-              <rect x="3" y="3" width="7" height="9" />
-              <rect x="14" y="3" width="7" height="5" />
-              <rect x="14" y="12" width="7" height="9" />
-              <rect x="3" y="16" width="7" height="5" />
-            </svg>
-            <span>Dashboard</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <rect x="3" y="3" width="7" height="9" />
+                <rect x="14" y="3" width="7" height="5" />
+                <rect x="14" y="12" width="7" height="9" />
+                <rect x="3" y="16" width="7" height="5" />
+              </svg>
+              <span>Dashboard</span>
+            </button>
           </li>
-          <li
-            className={`nav-item ${activeTab === "activity" ? "active" : ""}`}
-            onClick={() => setActiveTab("activity")}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <li>
+            <button
+              type="button"
+              className={`nav-item ${activeTab === "activity" ? "active" : ""}`}
+              onClick={() => setActiveTab("activity")}
             >
-              <path d="M12 20h9" />
-              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-            </svg>
-            <span>Activity Log</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
+              </svg>
+              <span>Activity Log</span>
+            </button>
           </li>
-          <li
-            className={`nav-item ${activeTab === "targets" ? "active" : ""}`}
-            onClick={() => setActiveTab("targets")}
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+          <li>
+            <button
+              type="button"
+              className={`nav-item ${activeTab === "targets" ? "active" : ""}`}
+              onClick={() => setActiveTab("targets")}
             >
-              <circle cx="12" cy="12" r="10" />
-              <circle cx="12" cy="12" r="6" />
-              <circle cx="12" cy="12" r="2" />
-            </svg>
-            <span>Targets</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <circle cx="12" cy="12" r="10" />
+                <circle cx="12" cy="12" r="6" />
+                <circle cx="12" cy="12" r="2" />
+              </svg>
+              <span>Targets</span>
+            </button>
           </li>
         </ul>
       </aside>
@@ -681,31 +797,44 @@ export default function App() {
 
             <h2 className="quick-log-section-title">Quick Log</h2>
             <div className="quick-log-grid">
-              <div className="quick-log-pill" onClick={() => handleQuickLog("Logged a walk", 0.9)}>
+              <button
+                type="button"
+                className="quick-log-pill"
+                onClick={() => handleQuickLog("Logged a walk", 0.9)}
+              >
                 <div className="pill-info">
                   <span className="pill-title">Logged a walk</span>
                   <span className="pill-co2">-0.9 kg CO2e</span>
                 </div>
                 <div className="pill-plus">+</div>
-              </div>
+              </button>
 
-              <div className="quick-log-pill" onClick={() => handleQuickLog("Ate vegan meal", 3.7)}>
+              <button
+                type="button"
+                className="quick-log-pill"
+                onClick={() => handleQuickLog("Ate vegan meal", 3.7)}
+              >
                 <div className="pill-info">
                   <span className="pill-title">Ate vegan</span>
                   <span className="pill-co2">-3.7 kg CO2e</span>
                 </div>
                 <div className="pill-plus">+</div>
-              </div>
+              </button>
 
-              <div className="quick-log-pill" onClick={() => handleQuickLog("Recycled waste", 0.6)}>
+              <button
+                type="button"
+                className="quick-log-pill"
+                onClick={() => handleQuickLog("Recycled waste", 0.6)}
+              >
                 <div className="pill-info">
                   <span className="pill-title">Recycled</span>
                   <span className="pill-co2">-0.6 kg CO2e</span>
                 </div>
                 <div className="pill-plus">+</div>
-              </div>
+              </button>
 
-              <div
+              <button
+                type="button"
                 className="quick-log-pill quick-log-full-width"
                 onClick={() => handleQuickLog("Second-hand clothing shopping", 2.8)}
               >
@@ -714,7 +843,7 @@ export default function App() {
                   <span className="pill-co2">-2.8 kg CO2e</span>
                 </div>
                 <div className="pill-plus">+</div>
-              </div>
+              </button>
             </div>
           </section>
         </main>
@@ -1143,6 +1272,90 @@ export default function App() {
                   )}
                 </div>
               </div>
+            </div>
+            {/* AI Insights Card */}
+            <div className="glass-card ai-insights-card" style={{ marginBottom: "1.8rem" }}>
+              <div className="streak-header">
+                <div className="streak-title-container">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    width="20"
+                    height="20"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    style={{ color: "#e2c08d" }}
+                  >
+                    <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                    <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                    <line x1="12" y1="22.08" x2="12" y2="12" />
+                  </svg>
+                  <h3 className="streak-card-title">AI Personalized Insights (Google Gemini)</h3>
+                </div>
+                <p className="streak-card-sub">
+                  Real-time recommendations generated from your logged activities and lifestyle metrics.
+                </p>
+              </div>
+
+              {loadingInsights ? (
+                <div className="ai-loading" style={{ color: "var(--text-muted)", fontSize: "0.95rem" }}>
+                  Consulting sustainability coach...
+                </div>
+              ) : insights ? (
+                <div className="ai-insights-content">
+                  <p className="ai-summary" style={{ fontSize: "1.05rem", lineHeight: "1.6", marginBottom: "1.2rem", color: "var(--text-main)", fontFamily: "Outfit, sans-serif" }}>
+                    {insights.summary}
+                  </p>
+                  <div className="ai-recommendations-list" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "1.2rem" }}>
+                    {insights.recommendations.map((rec, index) => (
+                      <div
+                        key={index}
+                        className="ai-rec-item"
+                        style={{
+                          background: "rgba(255, 255, 255, 0.02)",
+                          border: "1px solid rgba(255, 255, 255, 0.05)",
+                          borderRadius: "16px",
+                          padding: "1.2rem",
+                          display: "flex",
+                          flexDirection: "column",
+                          justifyContent: "space-between"
+                        }}
+                      >
+                        <div>
+                          <span
+                            className={`log-badge ${rec.category}`}
+                            style={{
+                              alignSelf: "flex-start",
+                              marginBottom: "0.8rem",
+                              display: "inline-block",
+                              fontSize: "0.75rem",
+                              padding: "0.2rem 0.6rem",
+                              borderRadius: "6px",
+                              textTransform: "capitalize",
+                              fontWeight: "600"
+                            }}
+                          >
+                            {rec.category}
+                          </span>
+                          <p style={{ fontSize: "0.9rem", lineHeight: "1.5", color: "var(--text-muted)", marginBottom: "1rem" }}>
+                            {rec.action}
+                          </p>
+                        </div>
+                        <span style={{ fontSize: "0.85rem", fontWeight: "600", color: "#58d68d" }}>
+                          Est. Savings: -{rec.estimated_annual_savings_kg} kg CO2e/yr
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div style={{ color: "var(--text-muted)", fontSize: "0.9rem" }}>
+                  No insights loaded. Make sure the backend server is running.
+                </div>
+              )}
             </div>
 
             <div className="grid-challenges">

@@ -1541,3 +1541,21 @@ body {
     font-size: 2.2rem;
   }
 }
+
+/* Accessibility Button Resets */
+button.nav-item {
+  background: none;
+  border: 1px solid transparent;
+  font-family: inherit;
+  width: 100%;
+  text-align: left;
+}
+button.nav-item.active {
+  border: 1px solid var(--border-active);
+}
+button.quick-log-pill {
+  font-family: inherit;
+  width: 100%;
+  text-align: left;
+}
+
