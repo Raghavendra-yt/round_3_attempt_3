@@ -43,8 +43,8 @@ Browser (React + TS, Vite)              Local / Cloud Run
 ### 1. Clone & Setup
 First, clone the repository and navigate to the project directory:
 ```bash
-git clone https://github.com/Arjun9311/Carbon-Footprint-Awareness-Platform.git
-cd Carbon-Footprint-Awareness-Platform
+git clone https://github.com/Raghavendra-yt/Prompt_wars_3_attempt_1.git
+cd Prompt_wars_3_attempt_1
 ```
 
 ### 2. Run the Backend (FastAPI)
