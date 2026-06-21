@@ -8,7 +8,6 @@ import {
   fetchInsights,
 } from "./lib/api";
 import type { ActivityLog, UserProfile, FootprintResult, InsightsResponse, CarbonInput } from "./lib/types";
-import { getDeviceId } from "./lib/deviceId";
 
 interface Challenge {
   id: string;
